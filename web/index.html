@@ -1,177 +1,705 @@
-<!doctype html>
-<html lang="vi" data-theme="dark">
+<!DOCTYPE html>
+<html lang="vi">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#171717">
-<title>Termux Agent</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css">
+<meta name="theme-color" content="#0d0f14">
+<title>Rubik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0f14; --panel:#161922; --ink:#eceef4; --muted:#7d8394; --line:#262b38; --accent:#ffd166;
+  color-scheme:dark;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Be Vietnam Pro',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px 4px}
+h1{font-size:18px;font-weight:800;margin:0;letter-spacing:-.01em;white-space:nowrap}
+.stats{display:flex;gap:16px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats b{color:var(--ink);font-weight:700}
+#msg{min-height:22px;text-align:center;font-size:14px;color:var(--accent);padding:0 16px}
+#cv{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+#vid{display:none;position:fixed;right:8px;bottom:8px;width:132px;height:99px;transform:scaleX(-1);border-radius:10px;opacity:.75;z-index:4;object-fit:cover}
+body.cam-on{background:#000}
+body.cam-on #vid{inset:0;right:auto;bottom:auto;width:100%;height:100%;border-radius:0;opacity:1;z-index:0}
+body.cam-on #cv{position:relative;z-index:1}
+body.cam-on header,body.cam-on #msg,body.cam-on .controls{position:relative;z-index:2}
+body.cam-on header{background:rgba(0,0,0,.38)}
+body.cam-on .controls{background:rgba(13,15,20,.72);backdrop-filter:blur(6px)}
+.controls{padding:6px 10px 12px;display:grid;gap:6px}
+.row{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.row.three{grid-template-columns:repeat(3,1fr)}
+.row.four{grid-template-columns:repeat(4,1fr)}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 0;font-size:16px;font-weight:700;cursor:pointer;user-select:none;-webkit-user-select:none}
+button:active{transform:scale(.96)}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle;position:relative;top:-1px}
+.prime{font-size:14px;color:var(--muted)}
+.view{font-size:13px;font-weight:600;color:var(--muted);padding:8px 0}
+.size{font-size:14px}
+.primary{background:var(--accent);color:#1a1400;border-color:transparent}
+.small{font-size:14px}
+#panel{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:64px 14px 14px;z-index:5;overflow:auto}
+#panel[hidden]{display:none}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;width:100%;max-width:380px}
+.rec{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;font-variant-numeric:tabular-nums}
+#algIn{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.preset{display:block;width:100%;text-align:left;padding:9px 12px;margin-top:6px;font-size:14px}
+.preset small{display:block;color:var(--muted);font-weight:500;font-size:12px;margin-top:2px;word-break:break-word}
+.help{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:12px}
+.help b{color:var(--ink)}
+#algErr{min-height:18px;font-size:13px;color:#ff7b7b;margin-top:6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 </head>
 <body>
-<svg class="icon-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></symbol>
-  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
-  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21h-4v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1A1.7 1.7 0 0 0 4.5 15a1.7 1.7 0 0 0-1.6-1H3v-4h.1A1.7 1.7 0 0 0 4.5 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.8-2.8.1.1A1.7 1.7 0 0 0 8.9 4.5a1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
-  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
-  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
-  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a16 16 0 0 1-3.2 3.7M6.2 6.3A16 16 0 0 0 2 12s3.5 6 10 6a9.7 9.7 0 0 0 3.6-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
-  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.8 2.8-2.2-.5-.5-2.2 2.5-3.1Z"/></symbol>
-  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
-  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9.5 4.5A3 3 0 0 0 4 6.5 3 3 0 0 0 3 12a3 3 0 0 0 2 5 3 3 0 0 0 4.5 2.5V4.5Z"/><path d="M14.5 4.5A3 3 0 0 1 20 6.5 3 3 0 0 1 21 12a3 3 0 0 1-2 5 3 3 0 0 1-4.5 2.5V4.5Z"/></symbol>
-  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
-  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
-  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
-  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
-  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 16v3h14v-3"/></symbol>
-  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3.5 3.5L16 12l4 4"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
-</svg>
-
-<div class="app" id="app">
-  <aside class="sidebar" id="sidebar">
-    <div class="side-head">
-      <button class="icon-btn" id="closeSidebar" title="Hide sidebar"><svg><use href="#i-sidebar"/></svg></button>
-      <button class="new-chat" id="newChatBtn"><svg><use href="#i-plus"/></svg><span>New chat</span></button>
-    </div>
-    <label class="search-box">
-      <svg><use href="#i-search"/></svg>
-      <input id="searchInput" placeholder="Search chats" autocomplete="off">
-    </label>
-    <div class="side-label">Your chats</div>
-    <div class="chat-list" id="chatList"></div>
-    <div class="side-foot">
-      <button class="side-item" id="toolsBtn"><svg><use href="#i-tools"/></svg><span>Tools &amp; skills</span></button>
-      <button class="side-item" id="sideSettingsBtn"><svg><use href="#i-gear"/></svg><span>Settings</span></button>
-    </div>
-  </aside>
-
-  <main class="main">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button class="icon-btn only-mobile" id="openSidebar" title="Open sidebar"><svg><use href="#i-menu"/></svg></button>
-        <button class="icon-btn" id="showSidebar" title="Show sidebar"><svg><use href="#i-sidebar"/></svg></button>
-        <button class="model-btn" id="modelBtn"><span id="modelLabel">Select a model</span><svg class="chev"><use href="#i-chevron"/></svg></button>
-      </div>
-      <div class="topbar-right">
-        <button class="token-badge" id="tokenBadge" title="Token usage"><svg><use href="#i-bolt"/></svg><span id="tokenText">0 tokens</span></button>
-        <button class="icon-btn" id="activityBtn" title="Activity"><svg><use href="#i-activity"/></svg></button>
-        <button class="icon-btn" id="themeBtn" title="Toggle theme"><svg><use href="#i-moon"/></svg></button>
-        <button class="icon-btn" id="settingsBtn" title="Settings"><svg><use href="#i-gear"/></svg></button>
-      </div>
-    </header>
-
-    <div class="scroll" id="scroll">
-      <div class="thread" id="thread">
-        <div class="empty" id="emptyState">
-          <div class="empty-mark"><svg><use href="#i-spark"/></svg></div>
-          <h1>What can I help with?</h1>
-          <p>Ask anything, run tools, load a skill or type <code>/</code> for commands.</p>
-          <div class="suggestions" id="suggestions">
-            <button class="suggestion" data-text="Giải thích codebase này và liệt kê các tool có sẵn.">Explore this workspace</button>
-            <button class="suggestion" data-text="Viết một script Python gửi request tới API và in ra số token.">Write a Python script</button>
-            <button class="suggestion" data-text="Dùng /skill để xem các skill đang có.">List skills</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="composer-area">
-      <div class="composer-inner">
-        <div class="attach-row" id="attachRow"></div>
-        <div class="composer" id="composer">
-          <button class="composer-icon" id="attachBtn" title="Attach files"><svg><use href="#i-plus"/></svg></button>
-          <textarea id="prompt" rows="1" placeholder="Ask anything" autocomplete="off" spellcheck="false"></textarea>
-          <button class="composer-icon mic" id="micBtn" title="Voice input"><svg><use href="#i-mic"/></svg></button>
-          <button class="send-btn" id="sendBtn" title="Send message" disabled><svg><use href="#i-send"/></svg></button>
-        </div>
-        <div class="composer-hint">Agent có thể chạy tool · gõ <code>/</code> để xem lệnh · dữ liệu lưu tại <code>./session</code></div>
-      </div>
-      <input type="file" id="fileInput" multiple hidden>
-    </div>
-  </main>
+<header>
+  <button id="menuBtn" class="small" aria-label="Kỷ lục" style="padding:6px 10px">☰</button>
+  <button id="camBtn" class="small" aria-label="Điều khiển bằng tay" aria-pressed="false" style="padding:6px 10px">📷</button>
+  <button id="flipBtn" class="small" aria-label="Đổi camera trước/sau" aria-pressed="false" style="padding:6px 10px">🔄</button>
+  <h1 id="title">Rubik 3×3</h1>
+  <div class="stats">
+    <span>Lượt <b id="mv">0</b></span>
+    <span>Thời gian <b id="tm">00:00</b></span>
+  </div>
+</header>
+<div id="msg"></div>
+<canvas id="cv"></canvas>
+<video id="vid" autoplay playsinline muted></video>
+<div id="camMsg" style="display:none;position:fixed;left:12px;right:12px;bottom:8px;text-align:center;font-size:13px;color:var(--accent);z-index:4;pointer-events:none"></div>
+<div id="panel" hidden><div class="box"><div id="panelBody"></div></div></div>
+<div class="controls">
+  <div class="row" id="rowA"></div>
+  <div class="row" id="rowB"></div>
+  <div id="extra" hidden style="display:grid;gap:6px">
+    <div class="row" id="rowC"></div>
+    <div class="row" id="rowD"></div>
+    <div class="row" id="rowE"></div>
+  </div>
+  <div class="row" id="views"></div>
+  <div class="row" id="steps" style="grid-template-columns:repeat(5,1fr)"></div>
+  <div class="row three" id="sizes"></div>
+  <div class="row" id="layers"></div>
+  <div class="row" style="grid-template-columns:repeat(5,1fr)">
+    <button class="primary small" data-act="scr">Xáo trộn</button>
+    <button class="small" data-act="rst">Đặt lại</button>
+    <button class="small" data-act="mode" id="modeBtn">Xem 3D</button>
+    <button class="small" data-act="alg">Công thức</button>
+    <button class="small" data-act="extra" id="extraBtn" aria-pressed="false">r · M</button>
+  </div>
 </div>
 
-<div class="slash hidden" id="slashMenu"></div>
-<div class="popover hidden" id="fileMenu">
-  <button id="uploadOption"><svg><use href="#i-upload"/></svg><span>Upload files</span></button>
-  <button id="imageOption"><svg><use href="#i-image"/></svg><span>Upload image</span></button>
-  <button id="modelOption"><svg><use href="#i-spark"/></svg><span>Choose model</span></button>
-</div>
-<div class="popover hidden" id="modelMenu"></div>
+<script>
+/*CORE*/
+const C=['#e53935','#fb8c00','#f4f4f4','#fdd835','#43a047','#1e88e5']; // R L U D F B
+const DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+const COL={R:C[0],L:C[1],U:C[2],D:C[3],F:C[4],B:C[5]};
+const MOVES={U:[1,1,-1],D:[1,-1,1],R:[0,1,-1],L:[0,-1,1],F:[2,1,-1],B:[2,-1,1]};
+const FACEV={R:[1,0,0],L:[-1,0,0],U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1]};
+const SCR={2:12,3:22,4:40};
+const ident=()=>[[1,0,0],[0,1,0],[0,0,1]];
+let N=3, half=1, cubies=[];
 
-<div class="backdrop hidden" id="backdrop"></div>
+const dirIdx=v=>DIRS.findIndex(d=>d[0]===v[0]&&d[1]===v[1]&&d[2]===v[2]);
+function rotV(v,ax,s){
+  const [x,y,z]=v;
+  if(ax===0) return [x,-s*z,s*y];
+  if(ax===1) return [s*z,y,-s*x];
+  return [-s*y,s*x,z];
+}
+// Lớp thứ k tính từ mặt (0 = lớp ngoài cùng). Chỉ xoay các lớp từ lo đến hi.
+const layerK=(p,ax,sg)=>Math.round(half-p[ax]*sg);
+const inLayer=(p,ax,sg,lo,hi)=>{const k=layerK(p,ax,sg);return k>=lo&&k<=hi;};
 
-<section class="modal hidden" id="settingsModal">
-  <div class="modal-head">
-    <h2>Settings</h2>
-    <button class="icon-btn" data-close="settingsModal"><svg><use href="#i-close"/></svg></button>
+function makeCubies(){
+  const out=[];
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++)for(let k=0;k<N;k++){
+    const p=[i-half,j-half,k-half];
+    const c=DIRS.map((d,t)=>{const a=Math.floor(t/2);return p[a]*d[a]===half?t:-1;});
+    out.push({p,c});
+  }
+  return out;
+}
+function applyMove(ax,sg,s,lo,hi){
+  for(const q of cubies){
+    if(!inLayer(q.p,ax,sg,lo,hi)) continue;
+    q.p=rotV(q.p,ax,s);
+    const nc=[-1,-1,-1,-1,-1,-1];
+    for(let i=0;i<6;i++){ if(q.c[i]>=0) nc[dirIdx(rotV(DIRS[i],ax,s))]=q.c[i]; }
+    q.c=nc;
+  }
+}
+const solved=()=>cubies.every(q=>q.c.every((c,i)=>c<0||c===i));
+
+// Mặt nhìn thấy trên màn hình -> trục + hướng trong khối
+function faceAxis(name,Rm){
+  const sv=FACEV[name];
+  const m=[0,1,2].map(k=>Rm[0][k]*sv[0]+Rm[1][k]*sv[1]+Rm[2][k]*sv[2]);
+  let a=0; for(let k=1;k<3;k++) if(Math.abs(m[k])>Math.abs(m[a])) a=k;
+  return {ax:a, sg:Math.sign(m[a])};
+}
+
+/* Đọc công thức. Hỗ trợ:
+   R U F L D B   ·  R' R2 R2'
+   Rw / r        = 2 lớp ngoài (lớp rộng);  3Rw = 3 lớp
+   2R / 3R       = CHỈ lớp thứ 2 / thứ 3 (lớp trong)
+   M E S         = các lớp giữa (theo chiều L, D, F)
+   x y z         = xoay cả khối (theo chiều R, U, F)               */
+function parseAlg(str){
+  const s=str.replace(/[’‘`´′]/g,"'").replace(/[()\[\],.;]/g,' ');
+  const re=/(\d*)([URFDLBMESxyzurfdlb])(w?)(2'|'2|2|'|)/y;
+  const out=[]; let i=0;
+  while(i<s.length){
+    if(/\s/.test(s[i])){ i++; continue; }
+    re.lastIndex=i; const m=re.exec(s);
+    if(!m) return {err:`Không hiểu ký hiệu ở “${s.slice(i).trim().split(/\s/)[0]}”`};
+    i=re.lastIndex;
+    const [tok,num,ch,w,suf]=m, n=num?+num:0;
+    let f,lo,hi,rot=false;
+    if('xyz'.includes(ch)){
+      if(num||w) return {err:`Không hiểu “${tok}”`};
+      f={x:'R',y:'U',z:'F'}[ch]; lo=0; hi=N-1; rot=true;
+    } else if('MES'.includes(ch)){
+      if(num||w) return {err:`Không hiểu “${tok}”`};
+      if(N<3) return {err:`${ch} chỉ dùng cho khối 3×3 trở lên`};
+      f={M:'L',E:'D',S:'F'}[ch]; lo=1; hi=N-2;
+    } else {
+      f=ch.toUpperCase();
+      const wide = w==='w' || ch!==f;
+      if(wide){ lo=0; hi=(n||2)-1; } else { lo=hi=(n||1)-1; }
+    }
+    if(hi>N-1) return {err:`“${tok}” vượt quá ${N} lớp của khối ${N}×${N}`};
+    out.push({f,lo,hi,rot,prime:suf.includes("'"),times:suf.includes('2')?2:1});
+  }
+  if(!out.length) return {err:'Chưa nhập công thức'};
+  return {steps:out};
+}
+const invertAlg=steps=>steps.slice().reverse().map(s=>({...s,prime:!s.prime}));
+/*ENDCORE*/
+
+const rotMat=(ax,a)=>{const c=Math.cos(a),s=Math.sin(a);
+  return ax===0 ? [[1,0,0],[0,c,-s],[0,s,c]] : [[c,0,s],[0,1,0],[-s,0,c]];};
+const mul=(A,B)=>A.map(row=>[0,1,2].map(j=>row[0]*B[0][j]+row[1]*B[1][j]+row[2]*B[2][j]));
+const mv=(A,p)=>[0,1,2].map(i=>A[i][0]*p[0]+A[i][1]*p[1]+A[i][2]*p[2]);
+const VIEWS={
+  'Trên':[0,Math.PI/2], 'Dưới':[0,-Math.PI/2],
+  'Trước':[0,0], 'Sau':[Math.PI,0],
+  'Phải':[-Math.PI/2,0], 'Trái':[Math.PI/2,0]
+};
+const NETPOS={2:[0,0],4:[1,0],0:[2,0],1:[0,1],5:[1,1],3:[2,1]};
+const FACE_LETTER={0:'R',1:'L',2:'U',3:'D',4:'F',5:'B'};
+
+const ALGS={
+  2:[
+    ['Sune', "R U R' U R U2 R'"],
+    ['Đổi 2 góc chéo (Y-perm)', "F R U' R' U' R U R' F' R U R' U' R' F R F'"],
+  ],
+  3:[
+    ['Sune', "R U R' U R U2 R'"],
+    ['T-perm', "R U R' U' R' F R2 U' R' U' R U R' F'"],
+    ['Ua-perm', "R U' R U R U R U' R' U' R2"],
+    ['Đổi cạnh lớp giữa (M)', "M2 U M2 U2 M2 U M2"],
+  ],
+  4:[
+    ['OLL parity (lật 1 cạnh đôi)', "Rw U2 x Rw U2 Rw U2 Rw' U2 Lw U2 Rw' U2 Rw U2 Rw' U2 Rw'"],
+    ['PLL parity (đổi 2 cạnh đối diện)', "2R2 U2 2R2 Uw2 2R2 Uw2"],
+    ['Ghép cạnh: lật cạnh ở ô trước-phải', "R U R' F R' F' R"],
+    ['Ghép tâm: đổi 2 hàng tâm', "Rw U Rw'"],
+    ['Sune', "R U R' U R U2 R'"],
+    ['T-perm', "R U R' U' R' F R2 U' R' U' R U R' F'"],
+  ],
+};
+
+let layerSel='1', mode='net', showExtra=false;
+let queue=[], anim=null, moves=0, scrambled=false, done=false;
+let startT=null, endT=null;
+let yaw=-0.6, pitch=0.45;
+let M=mul(rotMat(0,pitch), rotMat(1,yaw));
+let netGeom=null, lastAlg='';
+const INTRO="Xem 6 mặt cùng lúc · Chạm vào một mặt để xoay mặt đó";
+
+function rotF(v,ax,a){
+  const [x,y,z]=v,c=Math.cos(a),s=Math.sin(a);
+  if(ax===0) return [x,y*c-z*s,y*s+z*c];
+  if(ax===1) return [x*c+z*s,y,-x*s+z*c];
+  return [x*c-y*s,x*s+y*c,z];
+}
+
+function layerOpts(){
+  if(N===2) return [];
+  if(N===3) return [{k:'1',t:'1 lớp',lo:0,hi:0},{k:'2',t:'2 lớp',lo:0,hi:1},{k:'in',t:'Lớp giữa',lo:1,hi:1}];
+  return [{k:'1',t:'1 lớp',lo:0,hi:0},{k:'2',t:'2 lớp',lo:0,hi:1},{k:'3',t:'3 lớp',lo:0,hi:2},{k:'in',t:'Lớp trong',lo:1,hi:1}];
+}
+const curLayer=()=>layerOpts().find(o=>o.k===layerSel)||{lo:0,hi:0};
+
+function reset(){
+  cubies=makeCubies();
+  queue=[];anim=null;moves=0;scrambled=false;done=false;startT=null;endT=null;
+  setMsg(INTRO);
+}
+
+const viewMat=()=> mode==='3d' ? M : ident();
+
+function pushTurn(f,prime,lo,hi,user,alg){
+  const {ax,sg}=faceAxis(f,viewMat());
+  queue.push({ax,sg,s:prime?sg:-sg,lo,hi,user,alg});
+}
+
+// Xoay lớp theo mặt đang HIỆN trên màn hình, với số lớp đang chọn
+function turnByView(name,prime){
+  if(done) return;
+  if(scrambled&&startT===null) startT=performance.now();
+  const L=curLayer();
+  pushTurn(name,prime,L.lo,L.hi,true,false);
+}
+
+function runAlg(str,inverse){
+  const r=parseAlg(str);
+  if(r.err) return r.err;
+  if(done){ done=false; scrambled=false; startT=null; }
+  if(scrambled&&startT===null) startT=performance.now();
+  const steps=inverse? invertAlg(r.steps) : r.steps;
+  for(const s of steps) for(let t=0;t<s.times;t++) pushTurn(s.f,s.prime,s.lo,s.hi,!s.rot,true);
+  return null;
+}
+
+function scramble(){
+  reset();
+  const faces=Object.keys(MOVES);
+  let last=-1;
+  for(let i=0;i<SCR[N];i++){
+    let f;
+    do{ f=faces[Math.floor(Math.random()*faces.length)]; }while(MOVES[f][0]===last);
+    last=MOVES[f][0];
+    const [ax,sg,s]=MOVES[f];
+    let lo=0,hi=0;
+    if(N>=4){ const r=Math.random(); if(r<.2){lo=hi=1;} else if(r<.4){hi=1;} }
+    queue.push({ax,sg,s:Math.random()<.5?s:-s,lo,hi,user:false});
+  }
+  scrambled=true;
+  setMsg("Giải khối nhé! Chạm mặt hoặc dùng nút để xoay");
+}
+
+function setN(n){
+  N=n; half=(n-1)/2;
+  if(!layerOpts().some(o=>o.k===layerSel)) layerSel='1';
+  document.getElementById('title').textContent=`Rubik ${n}×${n}`;
+  updateButtons();
+  reset();
+}
+
+function setMode(m){ mode=m; updateButtons(); }
+
+function updateButtons(){
+  document.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.n===N)));
+  const lay=document.getElementById('layers');
+  const opts=layerOpts();
+  lay.hidden = !opts.length;
+  lay.style.gridTemplateColumns=`repeat(${opts.length||1},1fr)`;
+  lay.innerHTML=opts.map(o=>`<button class="small" data-d="${o.k}" aria-pressed="${o.k===layerSel}">${o.t}</button>`).join('');
+  const ex=document.getElementById('extra'), eb=document.getElementById('extraBtn');
+  eb.hidden = N<3; ex.hidden = N<3 || !showExtra;
+  eb.setAttribute('aria-pressed',String(showExtra && N>=3));
+  document.getElementById('modeBtn').textContent = mode==='net'? "Xem 3D" : "Xem 6 mặt";
+  document.getElementById('views').hidden = mode==='net';
+  document.getElementById('steps').hidden = mode==='net';
+}
+
+function setMsg(t){document.getElementById('msg').textContent=t;}
+
+/* ---------- Tạo nút ---------- */
+const order=['U','D','L','R','F','B'];
+rowA.innerHTML=order.map(f=>`<button data-m="${f}"><i class="dot" style="background:${COL[f]}"></i>${f}</button>`).join('');
+rowB.innerHTML=order.map(f=>`<button data-m="${f}'" class="prime">${f}'</button>`).join('');
+const lw=['u','d','l','r','f','b'];
+rowC.innerHTML=lw.map(f=>`<button data-a="${f}" class="small"><i class="dot" style="background:${COL[f.toUpperCase()]}"></i>${f}</button>`).join('');
+rowD.innerHTML=lw.map(f=>`<button data-a="${f}'" class="prime">${f}'</button>`).join('');
+rowE.innerHTML=['M',"M'",'E',"E'",'S',"S'"].map(f=>`<button data-a="${f}" class="${f.length>1?'prime':'small'}">${f}</button>`).join('');
+views.innerHTML=Object.keys(VIEWS).map(v=>`<button class="view" data-v="${v}">${v}</button>`).join('');
+sizes.innerHTML=[2,3,4].map(n=>`<button class="size" data-n="${n}" aria-pressed="false">${n}×${n}</button>`).join('');
+steps.innerHTML=[['L','◀'],['R','▶'],['U','▲'],['D','▼'],['home','↺']].map(([k,t])=>`<button class="view" data-s="${k}">${t}</button>`).join('');
+
+document.querySelector('.controls').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b) return;
+  if(b.dataset.m){ const k=b.dataset.m; turnByView(k[0], k.length>1); }
+  else if(b.dataset.v){ [yaw,pitch]=VIEWS[b.dataset.v]; M=mul(rotMat(0,pitch),rotMat(1,yaw)); setMode('3d'); }
+  else if(b.dataset.n) setN(+b.dataset.n);
+  else if(b.dataset.act==='scr') scramble();
+  else if(b.dataset.act==='rst'){ reset(); setMsg("Đã đặt lại · Nhấn Xáo trộn để chơi tiếp"); }
+  else if(b.dataset.s){
+    const k=b.dataset.s;
+    if(k==='home'){ yaw=-0.6; pitch=0.45; M=mul(rotMat(0,pitch), rotMat(1,yaw)); }
+    else { const st={L:[-52,0],R:[52,0],U:[0,-52],D:[0,52]}[k]; spin(st[0],st[1]); }
+    setMode('3d');
+  }
+  else if(b.dataset.act==='mode') setMode(mode==='net'?'3d':'net');
+  else if(b.dataset.a){ if(!done) runAlg(b.dataset.a,false); }
+  else if(b.dataset.act==='extra'){ showExtra=!showExtra; updateButtons(); }
+  else if(b.dataset.act==='alg'){ renderAlgPanel(); panel.hidden=false; }
+  else if(b.dataset.d){ layerSel=b.dataset.d; updateButtons(); }
+});
+
+/* ---------- Bàn phím (PC) ---------- */
+function spin(dx,dy){
+  yaw+=dx*0.01*(Math.cos(pitch)<0?-1:1);
+  pitch+=dy*0.01;
+  M=mul(rotMat(0,pitch), rotMat(1,yaw));
+}
+window.addEventListener('keydown',e=>{
+  if(e.target && (e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA')) return;
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const k=e.key;
+  const K=k.length===1? k.toUpperCase() : k;
+  if(k.length===1 && 'URFDLB'.includes(K)){ e.preventDefault(); turnByView(K, e.shiftKey); return; }
+  if(K===' '){ e.preventDefault(); scramble(); return; }
+  if(K==='Escape'){ if(!panel.hidden){ panel.hidden=true; return; } reset(); setMsg("Đã đặt lại · Nhấn Xáo trộn để chơi tiếp"); return; }
+  if(K==='W'){ const o=layerOpts(); if(o.length){ const i=o.findIndex(x=>x.k===layerSel); layerSel=o[(i+1)%o.length].k; updateButtons(); } return; }
+  if(K==='M'){ setMode(mode==='net'?'3d':'net'); return; }
+  if(K==='2'||K==='3'||K==='4'){ setN(+K); return; }
+  if(mode==='3d'){
+    if(K==='ArrowLeft'){ e.preventDefault(); spin(-10,0); }
+    else if(K==='ArrowRight'){ e.preventDefault(); spin(10,0); }
+    else if(K==='ArrowUp'){ e.preventDefault(); spin(0,-10); }
+    else if(K==='ArrowDown'){ e.preventDefault(); spin(0,10); }
+  }
+});
+
+/* ---------- Vẽ ---------- */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d',{alpha:true});
+let dpr=1;
+function resize(){
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(cv.clientWidth*dpr);
+  cv.height=Math.round(cv.clientHeight*dpr);
+}
+new ResizeObserver(resize).observe(cv);
+
+function netCell(i,p){
+  switch(i){
+    case 4: return [p[0]+half, half-p[1]];
+    case 2: return [p[0]+half, p[2]+half];
+    case 3: return [p[0]+half, half-p[2]];
+    case 0: return [half-p[2], half-p[1]];
+    case 1: return [p[2]+half, half-p[1]];
+    case 5: return [half-p[0], half-p[1]];
+  }
+}
+
+function drawNet(w,h){
+  ctx.clearRect(0,0,w,h);
+  const gapU=0.5;
+  const cs=Math.min((w-24)/(3*N+2*gapU), (h-24)/(2*N+gapU));
+  const fs=N*cs, gap=gapU*cs;
+  const ox=(w-(3*fs+2*gap))/2, oy=(h-(2*fs+gap))/2;
+  netGeom={faces:[]};
+  for(const i of [0,1,2,3,4,5]){
+    const [col,row]=NETPOS[i];
+    const x0=ox+col*(fs+gap), y0=oy+row*(fs+gap);
+    netGeom.faces.push({letter:FACE_LETTER[i], x:x0, y:y0, s:fs});
+    ctx.fillStyle='#07080b';
+    ctx.fillRect(x0-2, y0-2, fs+4, fs+4);
+  }
+  const g=Math.max(1.5,cs*0.1);
+  for(const q of cubies) for(let i=0;i<6;i++){
+    if(q.c[i]<0) continue;
+    const [c,r]=netCell(i,q.p);
+    const [col,row]=NETPOS[i];
+    ctx.fillStyle=C[q.c[i]];
+    ctx.fillRect(ox+col*(fs+gap)+c*cs+g/2, oy+row*(fs+gap)+r*cs+g/2, cs-g, cs-g);
+  }
+  const t=Math.max(12,cs*0.62), pad=Math.max(2,cs*0.08), bw=t*1.3;
+  ctx.font=`800 ${t}px 'Be Vietnam Pro',system-ui,sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const f of netGeom.faces){
+    ctx.fillStyle='rgba(0,0,0,.75)';
+    ctx.fillRect(f.x+pad, f.y+pad, bw, bw);
+    ctx.fillStyle='#fff';
+    ctx.fillText(f.letter, f.x+pad+bw/2, f.y+pad+bw/2+t*0.05);
+  }
+}
+
+function draw3D(w,h){
+  ctx.clearRect(0,0,w,h);
+  const S=Math.min(w,h)/(N*1.7), ox=w/2, oy=h/2;
+  const ang=anim? anim.s*anim.t*Math.PI/2 : 0;
+  const faces=[];
+  for(const q of cubies){
+    const inL=anim && inLayer(q.p,anim.ax,anim.sg,anim.lo,anim.hi);
+    const rot=p=> inL? rotF(p,anim.ax,ang) : p;
+    for(let i=0;i<6;i++){
+      if(q.c[i]<0) continue;
+      const a=Math.floor(i/2), n=DIRS[i];
+      const u=[0,0,0], v=[0,0,0]; u[(a+1)%3]=1; v[(a+2)%3]=1;
+      if(mv(M,rot(n))[2]<=0) continue;
+      const base=[0,1,2].map(k=>q.p[k]+n[k]*0.5);
+      const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([su,sv])=>{
+        const P=[0,1,2].map(k=>base[k]+(su*u[k]+sv*v[k])*0.44);
+        return mv(M,rot(P));
+      });
+      faces.push({z:pts.reduce((s,p)=>s+p[2],0)/4, pts, c:C[q.c[i]]});
+    }
+  }
+  faces.sort((a,b)=>a.z-b.z);
+  for(const f of faces){
+    ctx.beginPath();
+    f.pts.forEach((p,k)=>{const X=ox+p[0]*S, Y=oy-p[1]*S; k? ctx.lineTo(X,Y) : ctx.moveTo(X,Y);});
+    ctx.closePath();
+    ctx.fillStyle=f.c; ctx.fill();
+    ctx.strokeStyle='#0b0d12'; ctx.lineWidth=Math.max(1.5,S*0.05); ctx.lineJoin='round'; ctx.stroke();
+  }
+}
+
+/* ---------- Chạm / kéo ---------- */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag || mode!=='3d') return;
+  spin((e.clientX-drag.x)*0.5, (e.clientY-drag.y)*0.5);
+  drag={...drag,x:e.clientX,y:e.clientY};
+});
+cv.addEventListener('pointerup',e=>{
+  const moved=drag? Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0) : 99;
+  drag=null;
+  if(mode!=='net' || moved>8 || !netGeom) return;
+  const r=cv.getBoundingClientRect();
+  const x=e.clientX-r.left, y=e.clientY-r.top;
+  const hit=netGeom.faces.find(f=>x>=f.x && x<f.x+f.s && y>=f.y && y<f.y+f.s);
+  if(hit) turnByView(hit.letter,false);
+});
+cv.addEventListener('pointercancel',()=>drag=null);
+
+/* ---------- Vòng lặp ---------- */
+const fmt=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+
+function frame(now){
+  if(!anim && queue.length){
+    const m=queue.shift();
+    anim={...m,t0:now,dur:(m.alg&&queue.length)?170:(queue.length>4?70:200),t:0};
+  }
+  if(anim){
+    const k=Math.min(1,(now-anim.t0)/anim.dur);
+    anim.t=k<.5? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+    if(k>=1){
+      applyMove(anim.ax,anim.sg,anim.s,anim.lo,anim.hi);
+      if(anim.user) moves++;
+      anim=null;
+    }
+  }
+  if(!anim && !queue.length && scrambled && !done && solved()){
+    done=true; endT=performance.now();
+    if(startT!==null) addRecord(endT-startT, moves);
+    setMsg(`🎉 Giải xong trong ${moves} lượt · ${fmt(startT===null?0:endT-startT)}`);
+  }
+  document.getElementById('mv').textContent=moves;
+  const el=startT===null? 0 : (done? endT : performance.now())-startT;
+  document.getElementById('tm').textContent=fmt(el);
+  if(cv.width!==Math.round(cv.clientWidth*dpr) || cv.height!==Math.round(cv.clientHeight*dpr)) resize();
+  const w=cv.clientWidth, h=cv.clientHeight;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(mode==='net') drawNet(w,h); else draw3D(w,h);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Kỷ lục (lưu trên máy) ---------- */
+function loadRec(){ try{ return JSON.parse(localStorage.getItem('rubikRec')||'{}'); }catch(e){ return {}; } }
+function saveRec(r){ try{ localStorage.setItem('rubikRec', JSON.stringify(r)); }catch(e){} }
+function addRecord(ms,mv){
+  const all=loadRec(), k=N+'x'+N;
+  const arr=(all[k]||[]).concat([{ms,mv,d:Date.now()}]).sort((a,b)=>a.ms-b.ms).slice(0,10);
+  all[k]=arr; saveRec(all);
+}
+const panel=document.getElementById('panel');
+function renderPanel(){
+  const all=loadRec(); let h='';
+  for(const n of [2,3,4]){
+    const arr=all[n+'x'+n]||[];
+    h+=`<div style="margin:10px 0 2px;font-weight:700">Rubik ${n}×${n}</div>`;
+    h+= arr.length ? arr.slice(0,5).map((r,i)=>`<div class="rec"><span>#${i+1} · ${fmt(r.ms)}</span><span style="color:var(--muted)">${r.mv} lượt</span></div>`).join('')
+                   : `<div class="rec" style="color:var(--muted)"><span>Chưa có</span><span></span></div>`;
+  }
+  h+=`<button id="clrRec" class="small" style="margin-top:14px;width:100%">Xóa kỷ lục</button><button id="closeRec" class="small" style="margin-top:8px;width:100%">Đóng</button>`;
+  document.getElementById('panelBody').innerHTML=h;
+}
+
+/* ---------- Bảng công thức ---------- */
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function renderAlgPanel(){
+  const list=ALGS[N]||[];
+  let h=`<div style="font-weight:800;margin-bottom:8px">Công thức · Rubik ${N}×${N}</div>
+  <input id="algIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="VD: Rw U2 R' 2R2 U" value="${esc(lastAlg)}">
+  <div id="algErr"></div>
+  <div class="row three" style="margin-top:4px">
+    <button class="primary small" id="algRun">Chạy</button>
+    <button class="small" id="algInv" title="Chạy công thức đảo ngược — dùng để tạo tình huống cần giải">Chạy ngược</button>
+    <button class="small" id="closeRec">Đóng</button>
   </div>
-  <div class="modal-body">
-    <div class="field"><label>OpenAI Base URL</label><input id="cfgBase" placeholder="https://api.openai.com/v1"></div>
-    <div class="field"><label>API Key</label><div class="input-row"><input id="cfgKey" type="password" placeholder="sk-..."><button class="icon-btn" id="toggleKey"><svg><use href="#i-eye"/></svg></button></div></div>
-    <div class="field two">
-      <div><label>Model name</label><input id="cfgModel" placeholder="gpt-4o-mini" list="modelList"><datalist id="modelList"></datalist></div>
-      <div><label>Display name</label><input id="cfgModelName" placeholder="Assistant"></div>
-    </div>
-    <div class="field three">
-      <div><label>Temperature</label><input id="cfgTemp" type="number" step="0.1" min="0" max="2"></div>
-      <div><label>Max tokens</label><input id="cfgMaxTokens" type="number" min="256"></div>
-      <div><label>Max tool loops</label><input id="cfgLoops" type="number" min="1" max="100"></div>
-    </div>
-    <div class="field"><label>Workspace directory</label><input id="cfgCwd" placeholder="/app/termux-agent"></div>
-    <div class="field"><label>Extra system prompt</label><textarea id="cfgExtra" rows="3" placeholder="Additional instructions..."></textarea></div>
-    <div class="field"><label>Theme</label><select id="cfgTheme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
-    <div class="conn-row"><span id="connStatus">Chưa kiểm tra kết nối.</span><button class="ghost-btn" id="testBtn">Test connection</button></div>
-  </div>
-  <div class="modal-foot">
-    <button class="ghost-btn" id="loadModelsBtn">Load models</button>
-    <button class="primary-btn" id="saveConfigBtn">Save settings</button>
-  </div>
-</section>
+  <div style="margin:14px 0 2px;font-weight:700;font-size:14px">Công thức có sẵn</div>`;
+  h+=list.map(([name,alg],i)=>`<button class="preset" data-i="${i}">${name}<small>${esc(alg)}</small></button>`).join('');
+  h+=`<div class="help">
+    <b>R U F L D B</b> xoay mặt ngoài · <b>'</b> ngược chiều · <b>2</b> xoay 2 lần<br>
+    <b>Rw</b> hoặc <b>r</b>: 2 lớp ngoài cùng lúc (lớp rộng) · <b>3Rw</b>: 3 lớp<br>
+    <b>2R</b>: chỉ lớp thứ 2 (lớp trong) · <b>3R</b>: chỉ lớp thứ 3<br>
+    <b>M E S</b>: lớp giữa · <b>x y z</b>: xoay cả khối<br>
+    Mặt tính theo hướng đang nhìn trên màn hình. Chạm 1 công thức có sẵn để điền vào ô, rồi bấm Chạy.
+  </div>`;
+  document.getElementById('panelBody').innerHTML=h;
+}
+function doRun(inv){
+  const inp=document.getElementById('algIn');
+  lastAlg=inp.value.trim();
+  const err=runAlg(lastAlg,inv);
+  if(err){ document.getElementById('algErr').textContent=err; return; }
+  panel.hidden=true;
+  setMsg((inv?'Chạy ngược: ':'Chạy: ')+lastAlg);
+}
 
-<section class="modal hidden" id="toolsModal">
-  <div class="modal-head">
-    <h2>Tools &amp; integrations</h2>
-    <button class="icon-btn" data-close="toolsModal"><svg><use href="#i-close"/></svg></button>
-  </div>
-  <div class="tabs" id="toolTabs">
-    <button data-tab="tools" class="active">Tools</button>
-    <button data-tab="skills">Skills</button>
-    <button data-tab="plugins">Plugins</button>
-    <button data-tab="mcp">MCP</button>
-  </div>
-  <div class="modal-body" id="toolsBody"></div>
-  <div class="modal-foot"><button class="ghost-btn" id="reloadBtn">Reload all</button></div>
-</section>
+document.getElementById('menuBtn').onclick=()=>{ renderPanel(); panel.hidden=false; };
+panel.addEventListener('click',e=>{
+  const t=e.target;
+  if(t===panel || t.id==='closeRec'){ panel.hidden=true; return; }
+  if(t.id==='clrRec'){ try{ localStorage.removeItem('rubikRec'); }catch(err){} renderPanel(); return; }
+  if(t.id==='algRun') return doRun(false);
+  if(t.id==='algInv') return doRun(true);
+  const p=t.closest('.preset');
+  if(p){ const inp=document.getElementById('algIn'); inp.value=ALGS[N][+p.dataset.i][1]; document.getElementById('algErr').textContent=''; }
+});
+panel.addEventListener('keydown',e=>{ if(e.target.id==='algIn' && e.key==='Enter'){ e.preventDefault(); doRun(false); } });
 
-<aside class="drawer hidden" id="activityDrawer">
-  <div class="drawer-head"><h2>Activity</h2><button class="icon-btn" data-close="activityDrawer"><svg><use href="#i-close"/></svg></button></div>
-  <div class="drawer-body" id="activityBody"></div>
-</aside>
+/* ---------- ĐIỀU KHIỂN BẰNG TAY (camera) ---------- */
+(function(){
+  const camBtn=document.getElementById('camBtn'), flipBtn=document.getElementById('flipBtn');
+  const vid=document.getElementById('vid'), camMsg=document.getElementById('camMsg');
+  let hands=null, running=false, last=null, pinching=false, stream=null, busy=false;
+  let facing='user', switching=false, gestureCooldown=0;
+  const say=t=>{ camMsg.style.display='block'; camMsg.textContent=t; };
+  const mirror=()=>facing==='user';
+  // Khi bật camera: video làm nền full màn hình, khối ảo 3D được vẽ đè lên canvas trong suốt.
+  const camUI=on=>document.body.classList.toggle('cam-on',on);
 
-<div class="lightbox hidden" id="lightbox">
-  <button class="lightbox-close" id="lightboxClose" title="Close"><svg><use href="#i-close"/></svg></button>
-  <img id="lightboxImg" alt="Image preview">
-</div>
+  // Chụm ngón cái + ngón trỏ để xoay khối; giơ ngón trỏ giữa màn hình để xoay mặt.
+  function onResults(res){
+    const lm=res.multiHandLandmarks && res.multiHandLandmarks[0];
+    if(!lm){ last=null; pinching=false; say('Đưa tay vào khung camera'); return; }
 
-<div class="toast hidden" id="toast"></div>
+    const tip=lm[8], th=lm[4];
+    const pinchD=Math.hypot(tip.x-th.x, tip.y-th.y);
+    const wasPinching=pinching;
+    pinching = pinching ? pinchD<0.09 : pinchD<0.05;
 
-<script src="/app.js"></script>
+    // Toàn bộ các ngón (trừ ngón cái) gập lại, chỉ ngón trỏ giơ lên.
+    const folded=i=>{
+      const pip=lm[i], mcp=lm[i-2], wr=lm[0];
+      return Math.hypot(pip.x-wr.x,pip.y-wr.y) < Math.hypot(mcp.x-wr.x,mcp.y-wr.y)*1.15;
+    };
+    const indexUp=Math.hypot(tip.x-lm[5].x,tip.y-lm[5].y) > Math.hypot(lm[6].x-lm[5].x,lm[6].y-lm[5].y)*1.15;
+    const pointUp=indexUp && folded(12) && folded(16) && folded(20);
+    const now=performance.now();
+
+    if(pinching){
+      if(!wasPinching) gestureCooldown=now+450;
+      if(last) spin(-(tip.x-last.x)*1000*(mirror()?1:-1), (tip.y-last.y)*1000);
+      last={x:tip.x,y:tip.y};
+      say(wasPinching?'Đang xoay khối…':'Đang xoay khối… giữ ngón tay');
+    } else {
+      last=null;
+      if(!wasPinching && pointUp && now>=gestureCooldown){
+        gestureCooldown=now+900;
+        // Vị trí ngón trỏ trên khung hình chọn mặt cần xoay.
+        const nx=mirror()?1-tip.x:tip.x, ny=tip.y;
+        const f=nx<0.33?'L':nx>0.67?'R':ny<0.33?'U':ny>0.67?'D':'F';
+        turnByView(f,false);
+        setMsg(`Cảm biến tay: xoay mặt ${f}`);
+      }
+      say(pointUp ? 'Giơ ngón trỏ vào vị trí mặt cần xoay · Chụm để xoay khối'
+                  : 'Chụm ngón cái + ngón trỏ để xoay khối · Giơ 1 ngón để xoay mặt');
+    }
+  }
+
+  async function loop(){
+    if(!running) return;
+    if(!busy && vid.readyState>=2){
+      busy=true;
+      try{ await hands.send({image:vid}); }catch(e){}
+      busy=false;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  async function openCamera(){
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({
+        video:{width:{ideal:320},height:{ideal:240},facingMode:{ideal:facing}},audio:false
+      });
+    }catch(e){
+      // Một số thiết bị không hỗ trợ facingMode: thử lại không ràng buộc.
+      try{ stream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240},audio:false}); }
+      catch(e2){
+        say('Không mở được camera ('+e2.name+'). Hãy cho phép quyền camera.');
+        return false;
+      }
+    }
+    vid.srcObject=stream;
+    vid.style.transform=mirror()?'scaleX(-1)':'none';
+    camUI(true);
+    const tr=(stream.getVideoTracks()||[])[0];
+    const actual=tr && tr.getSettings ? tr.getSettings().facingMode : null;
+    if(actual==='environment') facing='environment';
+    flipBtn.setAttribute('aria-pressed',String(facing==='environment'));
+    flipBtn.textContent=facing==='environment'?'🤳':'🔄';
+    return true;
+  }
+
+  async function start(){
+    if(typeof Hands==='undefined'){ say('Không tải được thư viện nhận tay. Kiểm tra mạng.'); return; }
+    if(!(await openCamera())) return;
+  setMode('3d');
+    if(!hands){
+      hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
+      hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.6,minTrackingConfidence:0.5});
+      hands.onResults(onResults);
+    }
+    running=true; camBtn.setAttribute('aria-pressed','true');
+    say(facing==='environment'?'Camera sau · ':'Camera trước · ')+'Đang tìm tay…';
+    loop();
+  }
+
+  function stop(){
+    running=false; last=null; pinching=false;
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    stream=null; vid.srcObject=null; camUI(false); camMsg.style.display='none';
+    camBtn.setAttribute('aria-pressed','false');
+  }
+
+  async function flip(){
+    if(!running){ facing=facing==='user'?'environment':'user'; say('Đã chọn camera '+(facing==='user'?'trước':'sau')+' · Bật 📷 để dùng'); return; }
+    if(switching) return;
+    switching=true;
+    say('Đang đổi camera…');
+    const ok=await openCamera();
+    switching=false;
+    if(ok) say(facing==='environment'?'Camera sau · ':'Camera trước · ')+'Đang tìm tay…';
+  }
+
+  camBtn.addEventListener('click',()=>{ running? stop() : start(); });
+  flipBtn.addEventListener('click',flip);
+})();
+
+setN(3);
+setMode('3d');
+requestAnimationFrame(frame);
+</script>
 </body>
 </html>
