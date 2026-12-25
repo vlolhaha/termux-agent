@@ -13,7 +13,9 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import sys
+import uuid
 import threading
 import time
 import traceback
@@ -44,11 +46,35 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "cwd": str(APP_DIR),
     "system_prompt_extra": "",
     "include_usage": True,
-    "theme": "dark",
+    "theme": "light",
+    "ui_lang": "vi",
+    "reply_language": "auto",
+    "background": "",
     "provider": "custom",
     "oauth": {},
     "reasoning_effort": "medium",
+    "endpoints": [],
+    "active_endpoint": "",
 }
+
+THINKING_LEVELS = ("minimal", "low", "medium", "high", "xhigh")
+
+
+def _slug(value: str, fallback: str = "endpoint") -> str:
+    text = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(value or "").strip().lower()).strip("-")
+    return (text or fallback)[:48]
+
+
+def _rules_dir(app_dir: Path) -> Path:
+    path = app_dir / "rules"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _background_dir(app_dir: Path) -> Path:
+    path = app_dir / "background"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 class AppState:
@@ -56,6 +82,7 @@ class AppState:
         self.app_dir = app_dir
         self.config_path = app_dir / "config.json"
         self.config = self._load_config()
+        self._ensure_endpoints()
         self.store = SessionStore(app_dir / "session")
         self.mcp = MCPManager(app_dir)
         self.skills = SkillManager(app_dir)
@@ -111,15 +138,126 @@ class AppState:
 
     def save_config(self, incoming: Dict[str, Any]) -> Dict[str, Any]:
         allowed = list(DEFAULT_CONFIG.keys()) + ["headers"]
+        touched_active = [k for k in ("provider", "base_url", "api_key", "oauth", "model") if k in incoming]
         for key in allowed:
             if key in incoming:
                 self.config[key] = incoming[key]
+        if "reasoning_effort" in incoming:
+            effort = str(self.config.get("reasoning_effort") or "").lower()
+            self.config["reasoning_effort"] = effort if effort in THINKING_LEVELS else "medium"
         # Tool-call loops are unlimited now; drop the legacy setting.
         self.config.pop("max_iterations", None)
         self.config["cwd"] = str(self.config.get("cwd") or self.app_dir)
         self.registry.workspace = str(Path(self.config["cwd"]).resolve())
+        self._ensure_endpoints()
+        ep = self._active_endpoint()
+        if ep is not None and touched_active and "endpoints" not in incoming:
+            for key in touched_active:
+                ep[key] = self.config.get(key)
+        elif ep is not None and "endpoints" in incoming:
+            self._sync_from_endpoint()
         self.persist_config()
         return self.config
+
+    # ----------------------------------------------------------- endpoints
+    def _ensure_endpoints(self) -> None:
+        eps = self.config.get("endpoints")
+        eps = [e for e in eps if isinstance(e, dict) and e.get("id")] if isinstance(eps, list) else []
+        if not eps and (self.config.get("base_url") or self.config.get("api_key")):
+            provider_id = str(self.config.get("provider") or "custom")
+            info = providers.PROVIDERS_BY_ID.get(provider_id) or {}
+            eps.append({
+                "id": _slug(provider_id, "default"),
+                "name": info.get("name") or "Custom",
+                "provider": provider_id,
+                "base_url": str(self.config.get("base_url") or ""),
+                "api_key": str(self.config.get("api_key") or ""),
+                "oauth": self.config.get("oauth") if isinstance(self.config.get("oauth"), dict) else {},
+                "model": str(self.config.get("model") or ""),
+            })
+            self.config["active_endpoint"] = eps[0]["id"]
+        self.config["endpoints"] = eps
+        active = str(self.config.get("active_endpoint") or "")
+        if not any(str(e.get("id")) == active for e in eps):
+            self.config["active_endpoint"] = str(eps[0]["id"]) if eps else ""
+
+    def _active_endpoint(self) -> Optional[Dict[str, Any]]:
+        active = str(self.config.get("active_endpoint") or "")
+        for ep in self.config.get("endpoints") or []:
+            if isinstance(ep, dict) and str(ep.get("id")) == active:
+                return ep
+        return None
+
+    def _sync_from_endpoint(self) -> None:
+        ep = self._active_endpoint()
+        if ep is None:
+            return
+        self.config["provider"] = str(ep.get("provider") or "custom")
+        self.config["base_url"] = str(ep.get("base_url") or "")
+        self.config["api_key"] = str(ep.get("api_key") or "")
+        self.config["oauth"] = dict(ep.get("oauth") or {}) if isinstance(ep.get("oauth"), dict) else {}
+        model = str(ep.get("model") or "")
+        if model:
+            self.config["model"] = model
+
+    def _upsert_endpoint(self, data: Dict[str, Any], make_active: bool = True) -> Dict[str, Any]:
+        eps = self.config.setdefault("endpoints", [])
+        ep_id = _slug(str(data.get("id") or data.get("name") or "endpoint"))
+        existing = next((e for e in eps if isinstance(e, dict) and str(e.get("id")) == ep_id), None)
+        base = dict(existing or {})
+        for key in ("name", "provider", "base_url", "api_key", "oauth", "model"):
+            if key in data:
+                base[key] = data[key]
+        base["id"] = ep_id
+        base.setdefault("provider", "custom")
+        base.setdefault("name", base.get("provider") or "Custom")
+        base.setdefault("base_url", "")
+        base.setdefault("api_key", "")
+        base.setdefault("oauth", {})
+        base.setdefault("model", "")
+        if existing is None:
+            eps.append(base)
+        else:
+            existing.clear()
+            existing.update(base)
+        if make_active or not self.config.get("active_endpoint"):
+            self.config["active_endpoint"] = ep_id
+            self._sync_from_endpoint()
+        self.persist_config()
+        return base
+
+    def public_endpoints(self) -> list:
+        active = str(self.config.get("active_endpoint") or "")
+        out = []
+        for ep in self.config.get("endpoints") or []:
+            if not isinstance(ep, dict):
+                continue
+            info = providers.PROVIDERS_BY_ID.get(str(ep.get("provider") or "")) or {}
+            row = {k: ep.get(k) for k in ("id", "name", "provider", "base_url", "model")}
+            row["has_api_key"] = bool(ep.get("api_key"))
+            row["connected"] = bool(ep.get("api_key")) or bool(ep.get("oauth"))
+            row["kind"] = "oauth" if isinstance(ep.get("oauth"), dict) and ep["oauth"] else "apikey"
+            row["provider_name"] = info.get("name") or ep.get("name") or "Custom"
+            row["active"] = str(ep.get("id")) == active
+            out.append(row)
+        return out
+
+    def select_endpoint(self, endpoint_id: str) -> None:
+        ep = next((e for e in self.config.get("endpoints") or []
+                   if isinstance(e, dict) and str(e.get("id")) == endpoint_id), None)
+        if ep is None:
+            raise providers.ProviderError("Endpoint không tồn tại.")
+        self.config["active_endpoint"] = endpoint_id
+        self._sync_from_endpoint()
+        self.persist_config()
+
+    def delete_endpoint(self, endpoint_id: str) -> None:
+        eps = [e for e in (self.config.get("endpoints") or [])
+               if not (isinstance(e, dict) and str(e.get("id")) == endpoint_id)]
+        self.config["endpoints"] = eps
+        self._ensure_endpoints()
+        self._sync_from_endpoint()
+        self.persist_config()
 
     def persist_config(self) -> None:
         try:
@@ -136,20 +274,25 @@ class AppState:
         cfg["github_connected"] = bool(github.get("token"))
         cfg["github_login"] = str(github.get("login") or "")
         cfg["has_api_key"] = bool(cfg.get("api_key"))
+        cfg["endpoints"] = self.public_endpoints()
+        cfg["active_endpoint"] = str(self.config.get("active_endpoint") or "")
         return cfg
 
     # ---------------------------------------------------- provider connections
     def connect_providers(self) -> list:
-        current = str(self.config.get("provider") or "custom")
         github = self.config.get("github") if isinstance(self.config.get("github"), dict) else {}
+        connected = {str(ep.get("provider")) for ep in (self.config.get("endpoints") or [])
+                     if isinstance(ep, dict) and (ep.get("api_key") or ep.get("oauth"))}
         out = []
         for item in providers.PROVIDERS:
             row = dict(item)
+            if item["id"] == "openai-codex":
+                row["methods"] = ["pkce", "device"]
             if item["id"] == "github":
                 row["connected"] = bool(github.get("token"))
                 row["account"] = str(github.get("login") or "")
             else:
-                row["connected"] = current == item["id"]
+                row["connected"] = item["id"] in connected
             out.append(row)
         return out
 
@@ -163,6 +306,8 @@ class AppState:
             "interval": flow.get("interval"),
             "expires_at": flow.get("expires_at"),
             "error": flow.get("error"),
+            "url": flow.get("url"),
+            "mode": flow.get("mode"),
         }
 
     def start_connect(self, provider_id: str) -> Dict[str, Any]:
@@ -177,6 +322,112 @@ class AppState:
             self._flows[provider_id] = flow
         threading.Thread(target=self._poll_connect, args=(flow,), daemon=True).start()
         return self.public_flow(flow)
+
+    def start_connect_pkce(self, provider_id: str) -> Dict[str, Any]:
+        """OpenAI ChatGPT browser login with the full Codex scope set."""
+        if provider_id != "openai-codex":
+            raise providers.ProviderError("Provider này không hỗ trợ đăng nhập bằng trình duyệt.")
+        info = providers.start_codex_pkce()
+        flow: Dict[str, Any] = {
+            "provider": provider_id,
+            "status": "pending",
+            "mode": "pkce",
+            "url": info["url"],
+            "state": info["state"],
+            "verifier": info["verifier"],
+            "redirect_uri": info["redirect_uri"],
+            "started_at": time.time(),
+            "expires_at": time.time() + 600,
+        }
+        with self._connect_lock:
+            self._flows[provider_id] = flow
+        threading.Thread(target=self._pkce_callback_listener, args=(flow,), daemon=True).start()
+        return self.public_flow(flow)
+
+    def connect_code(self, provider_id: str, raw_input: str) -> Dict[str, Any]:
+        """Finish the PKCE flow from a pasted callback URL or raw code."""
+        with self._connect_lock:
+            flow = self._flows.get(provider_id)
+        if not flow or flow.get("mode") != "pkce":
+            raise providers.ProviderError("Chưa có phiên đăng nhập bằng trình duyệt. Hãy bắt đầu lại.")
+        text = str(raw_input or "").strip()
+        code = text
+        state = ""
+        if "code=" in text:
+            query = urllib.parse.urlparse(text).query or text.split("?", 1)[-1]
+            params = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+            code = params.get("code") or ""
+            state = params.get("state") or ""
+            if params.get("error"):
+                raise providers.ProviderError("OpenAI từ chối đăng nhập: " + (params.get("error_description") or params["error"]))
+        if state and flow.get("state") and state != flow.get("state"):
+            raise providers.ProviderError("State không khớp. Hãy bắt đầu đăng nhập lại.")
+        if not code:
+            raise providers.ProviderError("Không tìm thấy mã uỷ quyền trong nội dung bạn dán.")
+        creds = providers.exchange_codex_code(code, str(flow.get("verifier") or ""))
+        self._apply_connection(provider_id, credentials=creds)
+        flow["status"] = "ok"
+        flow.pop("verifier", None)
+        return self.public_flow(flow)
+
+    def _pkce_callback_listener(self, flow: Dict[str, Any]) -> None:
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        app = self
+
+        class Callback(BaseHTTPRequestHandler):
+            def log_message(self, *_args: Any) -> None:
+                pass
+
+            def _page(self, message: str, ok: bool) -> None:
+                color = "#2f8f5b" if ok else "#c45555"
+                html = ("<!doctype html><meta charset='utf-8'><title>OpenAI login</title>"
+                        "<body style='font-family:system-ui;padding:40px;text-align:center'>"
+                        f"<h2 style='color:{color}'>{message}</h2>"
+                        "<p>Bạn có thể đóng tab này và quay lại ứng dụng.</p></body>").encode("utf-8")
+                self.send_response(200 if ok else 400)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html)))
+                self.end_headers()
+                self.wfile.write(html)
+
+            def do_GET(self) -> None:
+                parsed = urllib.parse.urlparse(self.path)
+                if parsed.path != "/auth/callback":
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                if flow.get("status") != "pending":
+                    return self._page("Phiên đăng nhập này đã được xử lý.", True)
+                params = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
+                if params.get("error"):
+                    flow["status"] = "error"
+                    flow["error"] = params.get("error_description") or params["error"]
+                    return self._page("Đăng nhập thất bại: " + str(flow["error"]), False)
+                if params.get("state") and params.get("state") != flow.get("state"):
+                    flow["status"] = "error"
+                    flow["error"] = "State không khớp."
+                    return self._page("Đăng nhập thất bại: state không khớp.", False)
+                try:
+                    app.connect_code("openai-codex", str(params.get("code") or ""))
+                except Exception as exc:
+                    flow["status"] = "error"
+                    flow["error"] = str(exc)
+                    return self._page("Đăng nhập thất bại: " + str(exc), False)
+                return self._page("Đăng nhập thành công!", True)
+
+        try:
+            server = HTTPServer(("127.0.0.1", 1455), Callback)
+        except OSError:
+            # Port 1455 is busy: the user can still paste the callback URL.
+            return
+        try:
+            deadline = float(flow.get("expires_at") or (time.time() + 600))
+            while flow.get("status") == "pending" and time.time() < deadline:
+                server.timeout = 0.5
+                server.handle_request()
+        finally:
+            server.server_close()
 
     def _poll_connect(self, flow: Dict[str, Any]) -> None:
         provider_id = str(flow.get("provider"))
@@ -218,14 +469,20 @@ class AppState:
     def _apply_connection(self, provider_id: str, credentials: Optional[Dict[str, Any]] = None,
                           api_key: Optional[str] = None, model: Optional[str] = None,
                           strict: bool = False) -> None:
-        if strict:
-            temp = dict(self.config)
-            providers.apply_provider(temp, provider_id, credentials=credentials,
-                                     api_key=api_key, model=model, strict=True)
-            self.config.update(temp)
-        else:
-            providers.apply_provider(self.config, provider_id, credentials=credentials,
-                                     api_key=api_key, model=model)
+        temp: Dict[str, Any] = {"provider": provider_id, "base_url": "", "api_key": "",
+                                "model": "", "oauth": {}}
+        providers.apply_provider(temp, provider_id, credentials=credentials,
+                                 api_key=api_key, model=model, strict=strict)
+        info = providers.PROVIDERS_BY_ID.get(provider_id) or {}
+        self._upsert_endpoint({
+            "id": provider_id,
+            "name": info.get("name") or provider_id,
+            "provider": provider_id,
+            "base_url": temp.get("base_url") or "",
+            "api_key": temp.get("api_key") or "",
+            "oauth": temp.get("oauth") or {},
+            "model": temp.get("model") or "",
+        }, make_active=True)
         self.config["cwd"] = str(self.config.get("cwd") or self.app_dir)
         self.registry.workspace = str(Path(self.config["cwd"]).resolve())
         self.persist_config()
@@ -249,17 +506,14 @@ class AppState:
             if self.config.pop("github", None) is not None:
                 self.persist_config()
             return
-        if str(self.config.get("provider") or "custom") != provider_id:
-            return
-        provider_bases = (providers.CODEX_BASE, providers.COPILOT_BASE,
-                          providers.OPENAI_BASE, providers.GEMINI_BASE)
-        self.config["provider"] = "custom"
-        self.config["oauth"] = {}
-        if str(self.config.get("base_url") or "").rstrip("/") in provider_bases:
+        self.delete_endpoint(provider_id)
+        if str(self.config.get("provider") or "custom") == provider_id:
+            self.config["provider"] = "custom"
+            self.config["oauth"] = {}
             self.config["base_url"] = ""
-        self.config["api_key"] = ""
-        self.config["model"] = ""
-        self.persist_config()
+            self.config["api_key"] = ""
+            self.config["model"] = ""
+            self.persist_config()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -352,6 +606,44 @@ class Handler(BaseHTTPRequestHandler):
             })
         if route == "/api/skills":
             return self._json({"ok": True, "skills": state.skills.list()})
+        if route.startswith("/api/skills/"):
+            name = urllib.parse.unquote(route[len("/api/skills/"):])
+            skill = state.skills.get(name)
+            if not skill:
+                return self._error("Skill not found", 404)
+            return self._json({"ok": True, "skill": {
+                "id": skill["id"], "name": skill["name"], "description": skill["description"],
+                "content": skill["content"], "source": skill["source"],
+            }})
+        if route == "/api/endpoints":
+            return self._json({"ok": True, "endpoints": state.public_endpoints(),
+                               "active": state.config.get("active_endpoint") or ""})
+        if route == "/api/languages":
+            return self._json({"ok": True, "languages": self._languages()})
+        if route == "/api/rules":
+            return self._json({"ok": True, "rules": self._rules_list()})
+        if route == "/api/backgrounds":
+            names = sorted(p.name for p in _background_dir(state.app_dir).iterdir()
+                           if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"))
+            return self._json({"ok": True, "backgrounds": names})
+        if route == "/api/background":
+            return self._serve_background(self._query().get("file", ""))
+        if route == "/api/stats":
+            sid = self._query().get("session_id", "")
+            current: Dict[str, Any] = {}
+            if sid and re.match(r"^[A-Za-z0-9_-]{6,64}$", sid):
+                session = state.store.get(sid)
+                if session:
+                    current = self._usage_view(session.get("totals") or {})
+                    current["sessions"] = 1
+                    current["messages"] = len(session.get("messages") or [])
+            all_view = self._usage_view(state.store.stats())
+            stored = state.store.stats()
+            all_view["sessions"] = stored["sessions"]
+            all_view["messages"] = stored["messages"]
+            return self._json({"ok": True, "all": all_view, "current": current})
+        if route == "/api/export":
+            return self._export_sessions(self._query().get("session", ""))
         if route == "/api/plugins":
             return self._json({"ok": True, "plugins": state.plugins.list()})
         if route == "/api/mcp":
@@ -362,7 +654,9 @@ class Handler(BaseHTTPRequestHandler):
                 {"id": "/clear", "label": "Clear chat", "description": "Xoá nội dung session hiện tại"},
                 {"id": "/connect", "label": "Connect provider", "description": "Đăng nhập OpenAI (ChatGPT), GitHub Copilot, Gemini"},
                 {"id": "/settings", "label": "Settings", "description": "Base URL, API key, model"},
-                {"id": "/model", "label": "Change model", "description": "Chọn model nhanh"},
+                {"id": "/models", "label": "Models", "description": "Chọn model theo provider (có tìm kiếm)"},
+                {"id": "/thinking", "label": "Thinking level", "description": "Chỉnh mức suy nghĩ: minimal, low, medium, high, xhigh"},
+                {"id": "/stats", "label": "Token stats", "description": "Thống kê token: cache, input, output, tổng"},
                 {"id": "/tools", "label": "Tools", "description": "Xem tool / skill / plugin / MCP"},
                 {"id": "/usage", "label": "Token usage", "description": "Hiện số token đã dùng"},
                 {"id": "/todo", "label": "Todo list", "description": "Xem danh sách todo của phiên"},
@@ -404,6 +698,79 @@ class Handler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         self._send(200, candidate.read_bytes(), ctype)
 
+    @staticmethod
+    def _usage_view(totals: Dict[str, Any]) -> Dict[str, int]:
+        prompt = int(totals.get("prompt_tokens", 0) or 0)
+        completion = int(totals.get("completion_tokens", 0) or 0)
+        total = int(totals.get("total_tokens", 0) or 0) or (prompt + completion)
+        return {
+            "input": prompt,
+            "output": completion,
+            "total": total,
+            "cache": int(totals.get("cached_tokens", 0) or 0),
+            "cache_write": int(totals.get("cache_write_tokens", 0) or 0),
+        }
+
+    @staticmethod
+    def _languages() -> list:
+        path = APP_DIR / "assets" / "languages.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _rules_list(self) -> list:
+        workspace = Path(str(self.state.config.get("cwd") or self.state.app_dir)).resolve()
+        out = []
+        agents = workspace / "AGENTS.md"
+        if agents.is_file():
+            try:
+                out.append({"name": "AGENTS.md", "scope": "workspace", "path": str(agents),
+                            "content": agents.read_text(encoding="utf-8")})
+            except OSError:
+                pass
+        for path in sorted(_rules_dir(self.state.app_dir).glob("*.md")):
+            try:
+                out.append({"name": path.name, "scope": "rules", "path": str(path),
+                            "content": path.read_text(encoding="utf-8")})
+            except OSError:
+                pass
+        return out
+
+    def _serve_background(self, name: str) -> None:
+        safe = os.path.basename(name)
+        if not safe or safe != name:
+            return self._error("Not found", 404)
+        root = _background_dir(self.state.app_dir).resolve()
+        candidate = (root / safe).resolve()
+        if root not in candidate.parents or not candidate.is_file():
+            return self._error("Not found", 404)
+        ctype = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+        self._send(200, candidate.read_bytes(), ctype)
+
+    def _export_sessions(self, sid: str = "") -> None:
+        store = self.state.store
+        sessions = []
+        if sid:
+            if not re.match(r"^[A-Za-z0-9_-]{6,64}$", sid):
+                return self._error("Invalid session id")
+            session = store.get(sid)
+            if not session:
+                return self._error("Session not found", 404)
+            sessions = [session]
+        else:
+            for row in store.list(limit=10000):
+                session = store.get(str(row["id"]))
+                if session:
+                    sessions.append(session)
+        payload = json.dumps({"app": "termux-agent", "version": 1,
+                              "exported_at": time.time(), "sessions": sessions},
+                             ensure_ascii=False, indent=2).encode("utf-8")
+        filename = f"chat-{sid or 'all'}.json"
+        self._send(200, payload, "application/json; charset=utf-8",
+                   {"Content-Disposition": f'attachment; filename="{filename}"'})
+
     def _serve_upload(self, rel: str) -> None:
         root = (self.state.app_dir / "upload").resolve()
         candidate = (root / rel).resolve()
@@ -413,8 +780,52 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, candidate.read_bytes(), ctype)
 
     def _proxy_models(self) -> None:
+        query = self._query()
+        if query.get("all"):
+            state = self.state
+            out = []
+            active = str(state.config.get("active_endpoint") or "")
+            for ep in state.config.get("endpoints") or []:
+                if not isinstance(ep, dict):
+                    continue
+                cfg = dict(state.config)
+                for key in ("provider", "base_url", "api_key", "oauth"):
+                    cfg[key] = ep.get(key)
+                cfg["provider"] = str(ep.get("provider") or "custom")
+                cfg["base_url"] = str(ep.get("base_url") or "")
+                cfg["api_key"] = str(ep.get("api_key") or "")
+                cfg["oauth"] = ep.get("oauth") if isinstance(ep.get("oauth"), dict) else {}
+                cfg["_persist_hook"] = state.persist_config
+                info = providers.PROVIDERS_BY_ID.get(str(ep.get("provider") or "")) or {}
+                row: Dict[str, Any] = {
+                    "id": ep.get("id"), "name": info.get("name") or ep.get("name") or "Custom",
+                    "provider": ep.get("provider") or "custom", "base_url": ep.get("base_url") or "",
+                    "active": str(ep.get("id")) == active, "model": ep.get("model") or "",
+                    "models": [], "error": "",
+                }
+                try:
+                    row["models"] = providers.list_models(cfg)
+                except Exception as exc:
+                    row["error"] = str(exc)
+                out.append(row)
+            return self._json({"ok": True, "groups": out})
         try:
-            ids = providers.list_models(self.state.config)
+            endpoint_id = query.get("endpoint", "")
+            cfg = self.state.config
+            if endpoint_id:
+                ep = next((e for e in (cfg.get("endpoints") or [])
+                           if isinstance(e, dict) and str(e.get("id")) == endpoint_id), None)
+                if ep is None:
+                    return self._error("Endpoint không tồn tại.", 404)
+                cfg = dict(cfg)
+                for key in ("provider", "base_url", "api_key", "oauth"):
+                    cfg[key] = ep.get(key)
+                cfg["provider"] = str(ep.get("provider") or "custom")
+                cfg["base_url"] = str(ep.get("base_url") or "")
+                cfg["api_key"] = str(ep.get("api_key") or "")
+                cfg["oauth"] = ep.get("oauth") if isinstance(ep.get("oauth"), dict) else {}
+                cfg["_persist_hook"] = self.state.persist_config
+            ids = providers.list_models(cfg)
             self._json({"ok": True, "models": ids})
         except Exception as exc:
             self._error(f"Không lấy được danh sách model: {exc}", 502)
@@ -431,6 +842,28 @@ class Handler(BaseHTTPRequestHandler):
                 return self._connect_apikey()
             if route == "/api/connect/disconnect":
                 return self._connect_disconnect()
+            if route == "/api/connect/pkce":
+                return self._connect_pkce()
+            if route == "/api/connect/code":
+                return self._connect_code()
+            if route == "/api/endpoints":
+                return self._save_endpoint()
+            if route == "/api/endpoints/select":
+                return self._select_endpoint()
+            if route == "/api/model":
+                return self._set_model()
+            if route == "/api/thinking":
+                return self._set_thinking()
+            if route == "/api/rules":
+                return self._save_rule()
+            if route == "/api/skills":
+                return self._save_skill()
+            if route == "/api/mcp":
+                return self._save_mcp()
+            if route == "/api/background":
+                return self._save_background()
+            if route == "/api/import":
+                return self._import_sessions()
             if route == "/api/session/new":
                 return self._new_session()
             if route == "/api/upload":
@@ -482,6 +915,243 @@ class Handler(BaseHTTPRequestHandler):
         provider_id = str(body.get("provider") or "")
         self.state.disconnect_provider(provider_id)
         self._json({"ok": True, "config": self.state.public_config()})
+
+    def _connect_pkce(self) -> None:
+        body = self._read_json()
+        provider_id = str(body.get("provider") or "openai-codex")
+        try:
+            flow = self.state.start_connect_pkce(provider_id)
+        except providers.ProviderError as exc:
+            return self._error(str(exc), 400)
+        payload = dict(flow)
+        payload["ok"] = True
+        self._json(payload)
+
+    def _connect_code(self) -> None:
+        body = self._read_json()
+        provider_id = str(body.get("provider") or "openai-codex")
+        try:
+            flow = self.state.connect_code(provider_id, str(body.get("input") or body.get("code") or ""))
+        except providers.ProviderError as exc:
+            return self._error(str(exc), 400)
+        payload = dict(flow)
+        payload["ok"] = True
+        payload["config"] = self.state.public_config()
+        self._json(payload)
+
+    def _save_endpoint(self) -> None:
+        body = self._read_json()
+        data = body.get("endpoint") if isinstance(body.get("endpoint"), dict) else body
+        if not str(data.get("name") or data.get("base_url") or data.get("id") or "").strip():
+            return self._error("Hãy nhập tên hoặc base URL.")
+        provider = str(data.get("provider") or "custom")
+        if provider == "openai-codex":
+            data = {**data, "base_url": data.get("base_url") or providers.CODEX_BASE}
+        elif provider == "github-copilot":
+            data = {**data, "base_url": data.get("base_url") or providers.COPILOT_BASE}
+        elif provider == "openai" and not data.get("base_url"):
+            data = {**data, "base_url": providers.OPENAI_BASE}
+        elif provider == "gemini" and not data.get("base_url"):
+            data = {**data, "base_url": providers.GEMINI_BASE}
+        make_active = bool(body.get("select", True))
+        ep = self.state._upsert_endpoint(data, make_active=make_active)
+        self._json({"ok": True, "endpoint": ep, "config": self.state.public_config()})
+
+    def _select_endpoint(self) -> None:
+        body = self._read_json()
+        try:
+            self.state.select_endpoint(str(body.get("id") or ""))
+        except providers.ProviderError as exc:
+            return self._error(str(exc), 404)
+        self._json({"ok": True, "config": self.state.public_config()})
+
+    def _set_model(self) -> None:
+        body = self._read_json()
+        model = str(body.get("model") or "").strip()
+        if not model:
+            return self._error("Thiếu model")
+        endpoint_id = str(body.get("endpoint_id") or "")
+        eps = self.state.config.get("endpoints") or []
+        if endpoint_id:
+            ep = next((e for e in eps if isinstance(e, dict) and str(e.get("id")) == endpoint_id), None)
+            if ep is None:
+                return self._error("Endpoint không tồn tại.", 404)
+            self.state.config["active_endpoint"] = endpoint_id
+            self.state._sync_from_endpoint()
+            ep["model"] = model
+        else:
+            ep = self.state._active_endpoint()
+            if ep is not None:
+                ep["model"] = model
+        self.state.config["model"] = model
+        effort = str(body.get("reasoning_effort") or "").strip().lower()
+        if effort in THINKING_LEVELS:
+            self.state.config["reasoning_effort"] = effort
+        self.state.persist_config()
+        self._json({"ok": True, "config": self.state.public_config()})
+
+    def _set_thinking(self) -> None:
+        body = self._read_json()
+        effort = str(body.get("effort") or "").strip().lower()
+        if effort not in THINKING_LEVELS:
+            return self._error("Mức suy nghĩ không hợp lệ.")
+        self.state.config["reasoning_effort"] = effort
+        self.state.persist_config()
+        self._json({"ok": True, "reasoning_effort": effort, "config": self.state.public_config()})
+
+    def _save_rule(self) -> None:
+        body = self._read_json()
+        scope = str(body.get("scope") or "rules")
+        name = os.path.basename(str(body.get("name") or "AGENTS.md").strip()) or "AGENTS.md"
+        if not name.lower().endswith(".md"):
+            name += ".md"
+        if scope == "workspace":
+            workspace = Path(str(self.state.config.get("cwd") or self.state.app_dir)).resolve()
+            path = workspace / "AGENTS.md"
+        else:
+            scope = "rules"
+            if not re.match(r"^[\w.\- ()]{1,80}\.md$", name):
+                return self._error("Tên file không hợp lệ.")
+            path = _rules_dir(self.state.app_dir) / name
+        if body.get("delete"):
+            if path.is_file():
+                path.unlink()
+            return self._json({"ok": True, "rules": self._rules_list()})
+        try:
+            path.write_text(str(body.get("content") or ""), encoding="utf-8")
+        except OSError as exc:
+            return self._error(f"Không ghi được file: {exc}", 500)
+        self._json({"ok": True, "rules": self._rules_list()})
+
+    def _save_skill(self) -> None:
+        body = self._read_json()
+        name = str(body.get("name") or "").strip()
+        if body.get("delete"):
+            skill = self.state.skills.get(name)
+            if not skill:
+                return self._error("Skill not found", 404)
+            path = Path(skill["path"])
+            root = self.state.skills.root.resolve()
+            resolved = path.resolve()
+            if root in resolved.parents and resolved.is_file():
+                resolved.unlink()
+            self.state.skills.reload()
+            return self._json({"ok": True, "skills": self.state.skills.list()})
+        if not re.match(r"^[\w.\- ]{1,64}$", name):
+            return self._error("Tên skill chỉ gồm chữ, số, khoảng trắng, - _ .")
+        description = str(body.get("description") or "").strip()
+        content = str(body.get("content") or "").strip()
+        if not content:
+            return self._error("Nội dung SKILL.md không được rỗng.")
+        existing = self.state.skills.get(name)
+        if existing:
+            path = Path(existing["path"])
+        else:
+            slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", name.lower()).strip("-") or "skill"
+            path = self.state.skills.root / slug / "SKILL.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        front = f"---\nname: {name}\ndescription: {description}\n---\n\n"
+        path.write_text(front + content + "\n", encoding="utf-8")
+        self.state.skills.reload()
+        self._json({"ok": True, "skills": self.state.skills.list()})
+
+    def _save_mcp(self) -> None:
+        body = self._read_json()
+        name = str(body.get("name") or "").strip()
+        path = self.state.app_dir / "mcp.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        except (OSError, ValueError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        servers = data.get("mcpServers") if isinstance(data.get("mcpServers"), dict) else {}
+        if body.get("delete"):
+            if name in servers:
+                servers.pop(name, None)
+                data["mcpServers"] = servers
+                path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                self.state.mcp.reload()
+            return self._json({"ok": True, "servers": self.state.mcp.status()})
+        if not re.match(r"^[\w.\-]{1,48}$", name):
+            return self._error("Tên MCP server chỉ gồm chữ, số, - _ .")
+        url = str(body.get("url") or "").strip()
+        command = str(body.get("command") or "").strip()
+        entry: Dict[str, Any] = {}
+        if url:
+            entry["url"] = url
+            headers = body.get("headers")
+            if isinstance(headers, dict) and headers:
+                entry["headers"] = headers
+        elif command:
+            entry["command"] = command
+            args = body.get("args")
+            if isinstance(args, list):
+                entry["args"] = [str(a) for a in args]
+            elif str(args or "").strip():
+                entry["args"] = str(args).split()
+            env = body.get("env")
+            if isinstance(env, dict) and env:
+                entry["env"] = env
+        else:
+            return self._error("Cần nhập URL hoặc command cho MCP server.")
+        servers[name] = entry
+        data["mcpServers"] = servers
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.state.mcp.reload()
+        self._json({"ok": True, "servers": self.state.mcp.status()})
+
+    def _save_background(self) -> None:
+        body = self._read_json()
+        name = os.path.basename(str(body.get("name") or "background.png").strip()) or "background.png"
+        if not re.match(r"^[\w.\- ()]{1,100}$", name):
+            name = "background" + Path(name).suffix
+        suffix = Path(name).suffix.lower()
+        if suffix not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"):
+            return self._error("Chỉ nhận ảnh PNG, JPG, GIF, WEBP hoặc SVG.")
+        try:
+            raw = base64.b64decode(str(body.get("data") or ""), validate=False)
+        except Exception:
+            return self._error("Dữ liệu ảnh không hợp lệ.")
+        if not raw or len(raw) > 10 * 1024 * 1024:
+            return self._error("Ảnh rỗng hoặc lớn hơn 10 MB.")
+        target = _background_dir(self.state.app_dir) / name
+        target.write_bytes(raw)
+        if body.get("select", True):
+            self.state.config["background"] = name
+            self.state.persist_config()
+        self._json({"ok": True, "name": name, "background": self.state.config.get("background") or ""})
+
+    def _import_sessions(self) -> None:
+        body = self._read_json()
+        raw = body.get("sessions") if isinstance(body.get("sessions"), list) else []
+        if not raw and isinstance(body.get("session"), dict):
+            raw = [body["session"]]
+        if not raw:
+            return self._error("File không có session nào.")
+        store = self.state.store
+        imported = 0
+        for item in raw:
+            if not isinstance(item, dict) or not isinstance(item.get("messages"), list):
+                continue
+            sid = str(item.get("id") or "")
+            if not re.match(r"^[A-Za-z0-9_-]{6,64}$", sid) or store.get(sid):
+                sid = uuid.uuid4().hex[:16]
+            session = dict(item)
+            session["id"] = sid
+            session.setdefault("title", "Imported chat")
+            session.setdefault("created_at", time.time())
+            session.setdefault("updated_at", time.time())
+            session.setdefault("activity", [])
+            totals = session.get("totals") if isinstance(session.get("totals"), dict) else {}
+            for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                totals.setdefault(key, 0)
+            session["totals"] = totals
+            store.save(session)
+            imported += 1
+        if not imported:
+            return self._error("Không có session hợp lệ để import.")
+        self._json({"ok": True, "imported": imported, "sessions": store.list()})
 
     def _new_session(self) -> None:
         body = self._read_json()
@@ -637,12 +1307,68 @@ class Handler(BaseHTTPRequestHandler):
     # ---------------------------------------------------------------- DELETE
     def do_DELETE(self) -> None:
         route = self._route()
+        query = self._query()
         if route.startswith("/api/session/"):
             sid = route.rsplit("/", 1)[-1]
             if self.state.store.delete(sid):
                 return self._json({"ok": True})
             return self._error("Session not found", 404)
+        if route.startswith("/api/endpoints/"):
+            endpoint_id = urllib.parse.unquote(route.rsplit("/", 1)[-1])
+            self.state.delete_endpoint(endpoint_id)
+            return self._json({"ok": True, "config": self.state.public_config()})
+        if route == "/api/rules":
+            scope = query.get("scope", "rules")
+            name = os.path.basename(query.get("name", ""))
+            if scope == "workspace":
+                workspace = Path(str(self.state.config.get("cwd") or self.state.app_dir)).resolve()
+                path = workspace / "AGENTS.md"
+            else:
+                path = _rules_dir(self.state.app_dir) / name
+            if path.is_file():
+                path.unlink()
+            return self._json({"ok": True, "rules": self._rules_list()})
+        if route == "/api/skills":
+            self._save_skill_delete(query.get("name", ""))
+            return
+        if route == "/api/mcp":
+            self._mcp_delete(query.get("name", ""))
+            return
+        if route == "/api/background":
+            name = os.path.basename(query.get("file", ""))
+            target = _background_dir(self.state.app_dir) / name
+            if name and target.is_file():
+                target.unlink()
+            if self.state.config.get("background") == name:
+                self.state.config["background"] = ""
+                self.state.persist_config()
+            return self._json({"ok": True, "config": self.state.public_config()})
         self._error("Not found", 404)
+
+    def _save_skill_delete(self, name: str) -> None:
+        skill = self.state.skills.get(name)
+        if not skill:
+            return self._error("Skill not found", 404)
+        path = Path(skill["path"]).resolve()
+        root = self.state.skills.root.resolve()
+        if root in path.parents and path.is_file():
+            path.unlink()
+        self.state.skills.reload()
+        self._json({"ok": True, "skills": self.state.skills.list()})
+
+    def _mcp_delete(self, name: str) -> None:
+        path = self.state.app_dir / "mcp.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        except (OSError, ValueError):
+            data = {}
+        servers = data.get("mcpServers") if isinstance(data, dict) and isinstance(data.get("mcpServers"), dict) else {}
+        if name in servers:
+            servers.pop(name, None)
+            data["mcpServers"] = servers
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            self.state.mcp.reload()
+        self._json({"ok": True, "servers": self.state.mcp.status()})
 
 
 def main() -> None:

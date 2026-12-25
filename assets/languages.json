@@ -1,0 +1,956 @@
+[
+ {
+  "code": "af",
+  "en": "Afrikaans",
+  "vi": "Tiếng Afrikaans",
+  "native": "Afrikaans"
+ },
+ {
+  "code": "sq",
+  "en": "Albanian",
+  "vi": "Tiếng Albania",
+  "native": "Albanian"
+ },
+ {
+  "code": "am",
+  "en": "Amharic",
+  "vi": "Tiếng Amharic",
+  "native": "Amharic"
+ },
+ {
+  "code": "ar",
+  "en": "Arabic",
+  "vi": "Tiếng Ả Rập",
+  "native": "Arabic"
+ },
+ {
+  "code": "hy",
+  "en": "Armenian",
+  "vi": "Tiếng Armenia",
+  "native": "Armenian"
+ },
+ {
+  "code": "as",
+  "en": "Assamese",
+  "vi": "Tiếng Assam",
+  "native": "Assamese"
+ },
+ {
+  "code": "ast",
+  "en": "Asturian",
+  "vi": "Tiếng Asturias",
+  "native": "Asturian"
+ },
+ {
+  "code": "ay",
+  "en": "Aymara",
+  "vi": "Tiếng Aymara",
+  "native": "Aymara"
+ },
+ {
+  "code": "az",
+  "en": "Azerbaijani",
+  "vi": "Tiếng Azerbaijan",
+  "native": "Azerbaijani"
+ },
+ {
+  "code": "bm",
+  "en": "Bambara",
+  "vi": "Tiếng Bambara",
+  "native": "Bambara"
+ },
+ {
+  "code": "ba",
+  "en": "Bashkir",
+  "vi": "Tiếng Bashkir",
+  "native": "Bashkir"
+ },
+ {
+  "code": "eu",
+  "en": "Basque",
+  "vi": "Tiếng Basque",
+  "native": "Basque"
+ },
+ {
+  "code": "be",
+  "en": "Belarusian",
+  "vi": "Tiếng Belarus",
+  "native": "Belarusian"
+ },
+ {
+  "code": "bn",
+  "en": "Bengali",
+  "vi": "Tiếng Bengal",
+  "native": "Bengali"
+ },
+ {
+  "code": "bho",
+  "en": "Bhojpuri",
+  "vi": "Tiếng Bhojpuri",
+  "native": "Bhojpuri"
+ },
+ {
+  "code": "bs",
+  "en": "Bosnian",
+  "vi": "Tiếng Bosnia",
+  "native": "Bosnian"
+ },
+ {
+  "code": "br",
+  "en": "Breton",
+  "vi": "Tiếng Breton",
+  "native": "Breton"
+ },
+ {
+  "code": "bg",
+  "en": "Bulgarian",
+  "vi": "Tiếng Bulgaria",
+  "native": "Bulgarian"
+ },
+ {
+  "code": "yue",
+  "en": "Cantonese",
+  "vi": "Tiếng Quảng Đông",
+  "native": "Cantonese"
+ },
+ {
+  "code": "ca",
+  "en": "Catalan",
+  "vi": "Tiếng Catalan",
+  "native": "Catalan"
+ },
+ {
+  "code": "ceb",
+  "en": "Cebuano",
+  "vi": "Tiếng Cebuano",
+  "native": "Cebuano"
+ },
+ {
+  "code": "chr",
+  "en": "Cherokee",
+  "vi": "Tiếng Cherokee",
+  "native": "Cherokee"
+ },
+ {
+  "code": "ny",
+  "en": "Chichewa",
+  "vi": "Tiếng Chichewa",
+  "native": "Chichewa"
+ },
+ {
+  "code": "zh-CN",
+  "en": "Chinese (Simplified)",
+  "vi": "Tiếng Trung (Giản thể)",
+  "native": "Chinese (Simplified)"
+ },
+ {
+  "code": "zh-TW",
+  "en": "Chinese (Traditional)",
+  "vi": "Tiếng Trung (Phồn thể)",
+  "native": "Chinese (Traditional)"
+ },
+ {
+  "code": "cv",
+  "en": "Chuvash",
+  "vi": "Tiếng Chuvash",
+  "native": "Chuvash"
+ },
+ {
+  "code": "co",
+  "en": "Corsican",
+  "vi": "Tiếng Corsica",
+  "native": "Corsican"
+ },
+ {
+  "code": "hr",
+  "en": "Croatian",
+  "vi": "Tiếng Croatia",
+  "native": "Croatian"
+ },
+ {
+  "code": "cs",
+  "en": "Czech",
+  "vi": "Tiếng Séc",
+  "native": "Czech"
+ },
+ {
+  "code": "da",
+  "en": "Danish",
+  "vi": "Tiếng Đan Mạch",
+  "native": "Danish"
+ },
+ {
+  "code": "dv",
+  "en": "Dhivehi",
+  "vi": "Tiếng Dhivehi",
+  "native": "Dhivehi"
+ },
+ {
+  "code": "doi",
+  "en": "Dogri",
+  "vi": "Tiếng Dogri",
+  "native": "Dogri"
+ },
+ {
+  "code": "nl",
+  "en": "Dutch",
+  "vi": "Tiếng Hà Lan",
+  "native": "Dutch"
+ },
+ {
+  "code": "en",
+  "en": "English",
+  "vi": "Tiếng Anh",
+  "native": "English"
+ },
+ {
+  "code": "eo",
+  "en": "Esperanto",
+  "vi": "Tiếng Esperanto",
+  "native": "Esperanto"
+ },
+ {
+  "code": "et",
+  "en": "Estonian",
+  "vi": "Tiếng Estonia",
+  "native": "Estonian"
+ },
+ {
+  "code": "ee",
+  "en": "Ewe",
+  "vi": "Tiếng Ewe",
+  "native": "Ewe"
+ },
+ {
+  "code": "fo",
+  "en": "Faroese",
+  "vi": "Tiếng Faroe",
+  "native": "Faroese"
+ },
+ {
+  "code": "fj",
+  "en": "Fijian",
+  "vi": "Tiếng Fiji",
+  "native": "Fijian"
+ },
+ {
+  "code": "tl",
+  "en": "Filipino",
+  "vi": "Tiếng Filipino",
+  "native": "Filipino"
+ },
+ {
+  "code": "fi",
+  "en": "Finnish",
+  "vi": "Tiếng Phần Lan",
+  "native": "Finnish"
+ },
+ {
+  "code": "fr",
+  "en": "French",
+  "vi": "Tiếng Pháp",
+  "native": "French"
+ },
+ {
+  "code": "fy",
+  "en": "Frisian",
+  "vi": "Tiếng Frisia",
+  "native": "Frisian"
+ },
+ {
+  "code": "gl",
+  "en": "Galician",
+  "vi": "Tiếng Galicia",
+  "native": "Galician"
+ },
+ {
+  "code": "ka",
+  "en": "Georgian",
+  "vi": "Tiếng Gruzia",
+  "native": "Georgian"
+ },
+ {
+  "code": "de",
+  "en": "German",
+  "vi": "Tiếng Đức",
+  "native": "German"
+ },
+ {
+  "code": "el",
+  "en": "Greek",
+  "vi": "Tiếng Hy Lạp",
+  "native": "Greek"
+ },
+ {
+  "code": "kl",
+  "en": "Greenlandic",
+  "vi": "Tiếng Greenland",
+  "native": "Greenlandic"
+ },
+ {
+  "code": "gn",
+  "en": "Guarani",
+  "vi": "Tiếng Guarani",
+  "native": "Guarani"
+ },
+ {
+  "code": "gu",
+  "en": "Gujarati",
+  "vi": "Tiếng Gujarat",
+  "native": "Gujarati"
+ },
+ {
+  "code": "ht",
+  "en": "Haitian Creole",
+  "vi": "Tiếng Creole Haiti",
+  "native": "Haitian Creole"
+ },
+ {
+  "code": "hak",
+  "en": "Hakka",
+  "vi": "Tiếng Khách Gia",
+  "native": "Hakka"
+ },
+ {
+  "code": "ha",
+  "en": "Hausa",
+  "vi": "Tiếng Hausa",
+  "native": "Hausa"
+ },
+ {
+  "code": "haw",
+  "en": "Hawaiian",
+  "vi": "Tiếng Hawaii",
+  "native": "Hawaiian"
+ },
+ {
+  "code": "he",
+  "en": "Hebrew",
+  "vi": "Tiếng Do Thái",
+  "native": "Hebrew"
+ },
+ {
+  "code": "hi",
+  "en": "Hindi",
+  "vi": "Tiếng Hindi",
+  "native": "Hindi"
+ },
+ {
+  "code": "hmn",
+  "en": "Hmong",
+  "vi": "Tiếng Hmong",
+  "native": "Hmong"
+ },
+ {
+  "code": "hu",
+  "en": "Hungarian",
+  "vi": "Tiếng Hungary",
+  "native": "Hungarian"
+ },
+ {
+  "code": "is",
+  "en": "Icelandic",
+  "vi": "Tiếng Iceland",
+  "native": "Icelandic"
+ },
+ {
+  "code": "ig",
+  "en": "Igbo",
+  "vi": "Tiếng Igbo",
+  "native": "Igbo"
+ },
+ {
+  "code": "ilo",
+  "en": "Ilocano",
+  "vi": "Tiếng Ilocano",
+  "native": "Ilocano"
+ },
+ {
+  "code": "id",
+  "en": "Indonesian",
+  "vi": "Tiếng Indonesia",
+  "native": "Indonesian"
+ },
+ {
+  "code": "iu",
+  "en": "Inuktitut",
+  "vi": "Tiếng Inuktitut",
+  "native": "Inuktitut"
+ },
+ {
+  "code": "ga",
+  "en": "Irish",
+  "vi": "Tiếng Ireland",
+  "native": "Irish"
+ },
+ {
+  "code": "it",
+  "en": "Italian",
+  "vi": "Tiếng Ý",
+  "native": "Italian"
+ },
+ {
+  "code": "ja",
+  "en": "Japanese",
+  "vi": "Tiếng Nhật",
+  "native": "Japanese"
+ },
+ {
+  "code": "jv",
+  "en": "Javanese",
+  "vi": "Tiếng Java",
+  "native": "Javanese"
+ },
+ {
+  "code": "kab",
+  "en": "Kabyle",
+  "vi": "Tiếng Kabyle",
+  "native": "Kabyle"
+ },
+ {
+  "code": "kn",
+  "en": "Kannada",
+  "vi": "Tiếng Kannada",
+  "native": "Kannada"
+ },
+ {
+  "code": "kk",
+  "en": "Kazakh",
+  "vi": "Tiếng Kazakh",
+  "native": "Kazakh"
+ },
+ {
+  "code": "km",
+  "en": "Khmer",
+  "vi": "Tiếng Khmer",
+  "native": "Khmer"
+ },
+ {
+  "code": "rw",
+  "en": "Kinyarwanda",
+  "vi": "Tiếng Kinyarwanda",
+  "native": "Kinyarwanda"
+ },
+ {
+  "code": "kg",
+  "en": "Kongo",
+  "vi": "Tiếng Kongo",
+  "native": "Kongo"
+ },
+ {
+  "code": "gom",
+  "en": "Konkani",
+  "vi": "Tiếng Konkani",
+  "native": "Konkani"
+ },
+ {
+  "code": "ko",
+  "en": "Korean",
+  "vi": "Tiếng Hàn",
+  "native": "Korean"
+ },
+ {
+  "code": "kri",
+  "en": "Krio",
+  "vi": "Tiếng Krio",
+  "native": "Krio"
+ },
+ {
+  "code": "ku",
+  "en": "Kurdish (Kurmanji)",
+  "vi": "Tiếng Kurd",
+  "native": "Kurdish (Kurmanji)"
+ },
+ {
+  "code": "ckb",
+  "en": "Kurdish (Sorani)",
+  "vi": "Tiếng Kurd Sorani",
+  "native": "Kurdish (Sorani)"
+ },
+ {
+  "code": "ky",
+  "en": "Kyrgyz",
+  "vi": "Tiếng Kyrgyz",
+  "native": "Kyrgyz"
+ },
+ {
+  "code": "lo",
+  "en": "Lao",
+  "vi": "Tiếng Lào",
+  "native": "Lao"
+ },
+ {
+  "code": "la",
+  "en": "Latin",
+  "vi": "Tiếng Latinh",
+  "native": "Latin"
+ },
+ {
+  "code": "lv",
+  "en": "Latvian",
+  "vi": "Tiếng Latvia",
+  "native": "Latvian"
+ },
+ {
+  "code": "li",
+  "en": "Limburgish",
+  "vi": "Tiếng Limburg",
+  "native": "Limburgish"
+ },
+ {
+  "code": "ln",
+  "en": "Lingala",
+  "vi": "Tiếng Lingala",
+  "native": "Lingala"
+ },
+ {
+  "code": "lt",
+  "en": "Lithuanian",
+  "vi": "Tiếng Litva",
+  "native": "Lithuanian"
+ },
+ {
+  "code": "nds",
+  "en": "Low German",
+  "vi": "Tiếng Hạ Đức",
+  "native": "Low German"
+ },
+ {
+  "code": "dsb",
+  "en": "Lower Sorbian",
+  "vi": "Tiếng Sorbia Hạ",
+  "native": "Lower Sorbian"
+ },
+ {
+  "code": "lg",
+  "en": "Luganda",
+  "vi": "Tiếng Luganda",
+  "native": "Luganda"
+ },
+ {
+  "code": "lb",
+  "en": "Luxembourgish",
+  "vi": "Tiếng Luxembourg",
+  "native": "Luxembourgish"
+ },
+ {
+  "code": "mk",
+  "en": "Macedonian",
+  "vi": "Tiếng Macedonia",
+  "native": "Macedonian"
+ },
+ {
+  "code": "mai",
+  "en": "Maithili",
+  "vi": "Tiếng Maithili",
+  "native": "Maithili"
+ },
+ {
+  "code": "mg",
+  "en": "Malagasy",
+  "vi": "Tiếng Malagasy",
+  "native": "Malagasy"
+ },
+ {
+  "code": "ms",
+  "en": "Malay",
+  "vi": "Tiếng Mã Lai",
+  "native": "Malay"
+ },
+ {
+  "code": "ml",
+  "en": "Malayalam",
+  "vi": "Tiếng Malayalam",
+  "native": "Malayalam"
+ },
+ {
+  "code": "mt",
+  "en": "Maltese",
+  "vi": "Tiếng Malta",
+  "native": "Maltese"
+ },
+ {
+  "code": "mi",
+  "en": "Maori",
+  "vi": "Tiếng Maori",
+  "native": "Maori"
+ },
+ {
+  "code": "mr",
+  "en": "Marathi",
+  "vi": "Tiếng Marathi",
+  "native": "Marathi"
+ },
+ {
+  "code": "mni",
+  "en": "Meiteilon (Manipuri)",
+  "vi": "Tiếng Manipuri",
+  "native": "Meiteilon (Manipuri)"
+ },
+ {
+  "code": "lus",
+  "en": "Mizo",
+  "vi": "Tiếng Mizo",
+  "native": "Mizo"
+ },
+ {
+  "code": "mn",
+  "en": "Mongolian",
+  "vi": "Tiếng Mông Cổ",
+  "native": "Mongolian"
+ },
+ {
+  "code": "my",
+  "en": "Myanmar (Burmese)",
+  "vi": "Tiếng Miến Điện",
+  "native": "Myanmar (Burmese)"
+ },
+ {
+  "code": "nah",
+  "en": "Nahuatl",
+  "vi": "Tiếng Nahuatl",
+  "native": "Nahuatl"
+ },
+ {
+  "code": "nv",
+  "en": "Navajo",
+  "vi": "Tiếng Navajo",
+  "native": "Navajo"
+ },
+ {
+  "code": "ne",
+  "en": "Nepali",
+  "vi": "Tiếng Nepal",
+  "native": "Nepali"
+ },
+ {
+  "code": "no",
+  "en": "Norwegian",
+  "vi": "Tiếng Na Uy",
+  "native": "Norwegian"
+ },
+ {
+  "code": "oc",
+  "en": "Occitan",
+  "vi": "Tiếng Occitan",
+  "native": "Occitan"
+ },
+ {
+  "code": "or",
+  "en": "Odia (Oriya)",
+  "vi": "Tiếng Odia",
+  "native": "Odia (Oriya)"
+ },
+ {
+  "code": "om",
+  "en": "Oromo",
+  "vi": "Tiếng Oromo",
+  "native": "Oromo"
+ },
+ {
+  "code": "os",
+  "en": "Ossetian",
+  "vi": "Tiếng Ossetia",
+  "native": "Ossetian"
+ },
+ {
+  "code": "ps",
+  "en": "Pashto",
+  "vi": "Tiếng Pashto",
+  "native": "Pashto"
+ },
+ {
+  "code": "fa",
+  "en": "Persian",
+  "vi": "Tiếng Ba Tư",
+  "native": "Persian"
+ },
+ {
+  "code": "pl",
+  "en": "Polish",
+  "vi": "Tiếng Ba Lan",
+  "native": "Polish"
+ },
+ {
+  "code": "pt",
+  "en": "Portuguese",
+  "vi": "Tiếng Bồ Đào Nha",
+  "native": "Portuguese"
+ },
+ {
+  "code": "pa",
+  "en": "Punjabi",
+  "vi": "Tiếng Punjab",
+  "native": "Punjabi"
+ },
+ {
+  "code": "qu",
+  "en": "Quechua",
+  "vi": "Tiếng Quechua",
+  "native": "Quechua"
+ },
+ {
+  "code": "ro",
+  "en": "Romanian",
+  "vi": "Tiếng Rumani",
+  "native": "Romanian"
+ },
+ {
+  "code": "ru",
+  "en": "Russian",
+  "vi": "Tiếng Nga",
+  "native": "Russian"
+ },
+ {
+  "code": "sm",
+  "en": "Samoan",
+  "vi": "Tiếng Samoa",
+  "native": "Samoan"
+ },
+ {
+  "code": "sa",
+  "en": "Sanskrit",
+  "vi": "Tiếng Phạn",
+  "native": "Sanskrit"
+ },
+ {
+  "code": "sc",
+  "en": "Sardinian",
+  "vi": "Tiếng Sardinia",
+  "native": "Sardinian"
+ },
+ {
+  "code": "gd",
+  "en": "Scots Gaelic",
+  "vi": "Tiếng Gaelic Scotland",
+  "native": "Scots Gaelic"
+ },
+ {
+  "code": "nso",
+  "en": "Sepedi",
+  "vi": "Tiếng Sepedi",
+  "native": "Sepedi"
+ },
+ {
+  "code": "sr",
+  "en": "Serbian",
+  "vi": "Tiếng Serbia",
+  "native": "Serbian"
+ },
+ {
+  "code": "st",
+  "en": "Sesotho",
+  "vi": "Tiếng Sesotho",
+  "native": "Sesotho"
+ },
+ {
+  "code": "sn",
+  "en": "Shona",
+  "vi": "Tiếng Shona",
+  "native": "Shona"
+ },
+ {
+  "code": "szl",
+  "en": "Silesian",
+  "vi": "Tiếng Silesia",
+  "native": "Silesian"
+ },
+ {
+  "code": "sd",
+  "en": "Sindhi",
+  "vi": "Tiếng Sindhi",
+  "native": "Sindhi"
+ },
+ {
+  "code": "si",
+  "en": "Sinhala",
+  "vi": "Tiếng Sinhala",
+  "native": "Sinhala"
+ },
+ {
+  "code": "sk",
+  "en": "Slovak",
+  "vi": "Tiếng Slovak",
+  "native": "Slovak"
+ },
+ {
+  "code": "sl",
+  "en": "Slovenian",
+  "vi": "Tiếng Slovenia",
+  "native": "Slovenian"
+ },
+ {
+  "code": "so",
+  "en": "Somali",
+  "vi": "Tiếng Somali",
+  "native": "Somali"
+ },
+ {
+  "code": "es",
+  "en": "Spanish",
+  "vi": "Tiếng Tây Ban Nha",
+  "native": "Spanish"
+ },
+ {
+  "code": "su",
+  "en": "Sundanese",
+  "vi": "Tiếng Sunda",
+  "native": "Sundanese"
+ },
+ {
+  "code": "sw",
+  "en": "Swahili",
+  "vi": "Tiếng Swahili",
+  "native": "Swahili"
+ },
+ {
+  "code": "sv",
+  "en": "Swedish",
+  "vi": "Tiếng Thụy Điển",
+  "native": "Swedish"
+ },
+ {
+  "code": "gsw",
+  "en": "Swiss German",
+  "vi": "Tiếng Đức Thụy Sĩ",
+  "native": "Swiss German"
+ },
+ {
+  "code": "ty",
+  "en": "Tahitian",
+  "vi": "Tiếng Tahiti",
+  "native": "Tahitian"
+ },
+ {
+  "code": "tg",
+  "en": "Tajik",
+  "vi": "Tiếng Tajik",
+  "native": "Tajik"
+ },
+ {
+  "code": "ta",
+  "en": "Tamil",
+  "vi": "Tiếng Tamil",
+  "native": "Tamil"
+ },
+ {
+  "code": "tt",
+  "en": "Tatar",
+  "vi": "Tiếng Tatar",
+  "native": "Tatar"
+ },
+ {
+  "code": "te",
+  "en": "Telugu",
+  "vi": "Tiếng Telugu",
+  "native": "Telugu"
+ },
+ {
+  "code": "th",
+  "en": "Thai",
+  "vi": "Tiếng Thái",
+  "native": "Thai"
+ },
+ {
+  "code": "ti",
+  "en": "Tigrinya",
+  "vi": "Tiếng Tigrinya",
+  "native": "Tigrinya"
+ },
+ {
+  "code": "ts",
+  "en": "Tsonga",
+  "vi": "Tiếng Tsonga",
+  "native": "Tsonga"
+ },
+ {
+  "code": "tr",
+  "en": "Turkish",
+  "vi": "Tiếng Thổ Nhĩ Kỳ",
+  "native": "Turkish"
+ },
+ {
+  "code": "tk",
+  "en": "Turkmen",
+  "vi": "Tiếng Turkmen",
+  "native": "Turkmen"
+ },
+ {
+  "code": "tw",
+  "en": "Twi",
+  "vi": "Tiếng Twi",
+  "native": "Twi"
+ },
+ {
+  "code": "uk",
+  "en": "Ukrainian",
+  "vi": "Tiếng Ukraina",
+  "native": "Ukrainian"
+ },
+ {
+  "code": "hsb",
+  "en": "Upper Sorbian",
+  "vi": "Tiếng Sorbia Thượng",
+  "native": "Upper Sorbian"
+ },
+ {
+  "code": "ur",
+  "en": "Urdu",
+  "vi": "Tiếng Urdu",
+  "native": "Urdu"
+ },
+ {
+  "code": "ug",
+  "en": "Uyghur",
+  "vi": "Tiếng Uyghur",
+  "native": "Uyghur"
+ },
+ {
+  "code": "uz",
+  "en": "Uzbek",
+  "vi": "Tiếng Uzbek",
+  "native": "Uzbek"
+ },
+ {
+  "code": "vi",
+  "en": "Vietnamese",
+  "vi": "Tiếng Việt",
+  "native": "Vietnamese"
+ },
+ {
+  "code": "cy",
+  "en": "Welsh",
+  "vi": "Tiếng Wales",
+  "native": "Welsh"
+ },
+ {
+  "code": "wuu",
+  "en": "Wu Chinese",
+  "vi": "Tiếng Ngô",
+  "native": "Wu Chinese"
+ },
+ {
+  "code": "xh",
+  "en": "Xhosa",
+  "vi": "Tiếng Xhosa",
+  "native": "Xhosa"
+ },
+ {
+  "code": "yi",
+  "en": "Yiddish",
+  "vi": "Tiếng Yiddish",
+  "native": "Yiddish"
+ },
+ {
+  "code": "yo",
+  "en": "Yoruba",
+  "vi": "Tiếng Yoruba",
+  "native": "Yoruba"
+ },
+ {
+  "code": "zu",
+  "en": "Zulu",
+  "vi": "Tiếng Zulu",
+  "native": "Zulu"
+ }
+]

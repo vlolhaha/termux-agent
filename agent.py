@@ -200,9 +200,28 @@ class Agent:
             "Call tools directly as function calls. In Code Mode (`execute`), the same tools "
             "are available as `tools.<name>({...})`, for example `await tools.read({...})`."
         )
+        # Project rules: AGENTS.md in the workspace and every file in rules/.
+        rules: List[str] = []
+        candidates = [Path(cwd) / "AGENTS.md"]
+        rules_dir = self.app_dir / "rules"
+        if rules_dir.is_dir():
+            candidates.extend(sorted(rules_dir.glob("*.md")))
+        for rule_path in candidates:
+            try:
+                if rule_path.is_file():
+                    body = rule_path.read_text(encoding="utf-8").strip()
+                    if body:
+                        rules.append(f"# Rules: {rule_path.name}\n{body}")
+            except OSError:
+                continue
+        language = str(self.config.get("reply_language") or "").strip()
+        if language and language.lower() not in ("auto", "auto (user's language)"):
+            notes.append(f"Always reply in {language}, unless the user explicitly asks for another language.")
         extra = str(self.config.get("system_prompt_extra") or "").strip()
         if extra:
             notes.append(extra)
+        if rules:
+            notes.append("\n\n".join(rules))
         if notes:
             prompt += "\n\n<system-reminder>\n" + "\n\n".join(notes) + "\n</system-reminder>\n"
         return prompt
@@ -343,6 +362,9 @@ class Agent:
                 payload["temperature"] = float(temp)
             except (TypeError, ValueError):
                 pass
+        effort = str(self.config.get("reasoning_effort") or "").strip().lower()
+        if effort in ("minimal", "low", "medium", "high", "xhigh"):
+            payload["reasoning_effort"] = effort
         max_tokens = self.config.get("max_tokens")
         if max_tokens not in (None, ""):
             try:
@@ -375,6 +397,10 @@ class Agent:
         # earlier builds are the usual cause (tool-call turns without tool
         # replies, legacy attachment fields, unsupported streaming options).
         variants: List[Dict[str, Any]] = [payload]
+        if "reasoning_effort" in payload:
+            trimmed = dict(payload)
+            trimmed.pop("reasoning_effort", None)
+            variants.append(trimmed)
         if "stream_options" in payload:
             trimmed = dict(payload)
             trimmed.pop("stream_options", None)
@@ -584,11 +610,17 @@ class Agent:
         prompt = usage.get("input_tokens", usage.get("prompt_tokens", 0)) or 0
         completion = usage.get("output_tokens", usage.get("completion_tokens", 0)) or 0
         total = usage.get("total_tokens") or (int(prompt) + int(completion))
+        out: Dict[str, int] = {}
         try:
-            return {"prompt_tokens": int(prompt), "completion_tokens": int(completion),
-                    "total_tokens": int(total)}
+            out = {"prompt_tokens": int(prompt), "completion_tokens": int(completion),
+                   "total_tokens": int(total)}
+            details = usage.get("input_tokens_details") or usage.get("prompt_tokens_details") or {}
+            cached = usage.get("cached_tokens") or (details.get("cached_tokens") if isinstance(details, dict) else 0)
+            if cached:
+                out["cached_tokens"] = int(cached)
         except (TypeError, ValueError):
             return {}
+        return out
 
     def _post_codex(self, payload: Dict[str, Any], timeout: int = 300):
         url = self._base_url() + "/responses"

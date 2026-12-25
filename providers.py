@@ -11,7 +11,9 @@ All HTTP goes through ``_request`` so tests can patch a single function.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import secrets
 import time
 import urllib.error
 import urllib.parse
@@ -47,7 +49,7 @@ PROVIDERS: List[Dict[str, str]] = [
         "id": "openai-codex",
         "name": "OpenAI · ChatGPT (device code)",
         "auth": "device",
-        "description": "Đăng nhập bằng tài khoản ChatGPT và dùng model Codex theo gói của bạn (kể cả gói Free). Mở trang, nhập mã, không cần API key.",
+        "description": "Đăng nhập bằng tài khoản ChatGPT và dùng model Codex theo gói của bạn (kể cả gói Free). Nên dùng đăng nhập bằng trình duyệt (có đủ quyền connectors).",
     },
     {
         "id": "openai",
@@ -338,6 +340,58 @@ def poll_device(provider_id: str, device_code: str, user_code: str) -> Tuple[str
         return "error", "Đăng nhập GitHub thất bại: " + _message(data, code)
 
     return "error", "Provider này không dùng đăng nhập bằng mã thiết bị."
+
+
+CODEX_REDIRECT_URI = "http://localhost:1455/auth/callback"
+
+
+def start_codex_pkce() -> Dict[str, Any]:
+    """Browser OAuth (PKCE) for ChatGPT, same flow and scopes as Codex CLI."""
+    verifier = secrets.token_urlsafe(64)[:96]
+    challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(verifier.encode("ascii")).digest()
+    ).rstrip(b"=").decode("ascii")
+    state = secrets.token_urlsafe(24)
+    query = urllib.parse.urlencode({
+        "response_type": "code",
+        "client_id": CODEX_CLIENT_ID,
+        "redirect_uri": CODEX_REDIRECT_URI,
+        "scope": CODEX_SCOPE,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "id_token_add_organizations": "true",
+        "codex_cli_simplified_flow": "true",
+        "state": state,
+        "originator": CODEX_ORIGINATOR,
+    })
+    return {
+        "provider": "openai-codex",
+        "url": CODEX_ISSUER + "/oauth/authorize?" + query,
+        "state": state,
+        "verifier": verifier,
+        "redirect_uri": CODEX_REDIRECT_URI,
+    }
+
+
+def exchange_codex_code(code: str, verifier: str) -> Dict[str, Any]:
+    """Exchange an authorization code from the PKCE flow for ChatGPT tokens."""
+    value = str(code or "").strip()
+    if not value:
+        raise ProviderError("Thiếu mã uỷ quyền.")
+    code, data = _request(
+        CODEX_ISSUER + "/oauth/token",
+        payload={
+            "grant_type": "authorization_code",
+            "code": value,
+            "redirect_uri": CODEX_REDIRECT_URI,
+            "client_id": CODEX_CLIENT_ID,
+            "code_verifier": str(verifier or ""),
+        },
+        form=True,
+    )
+    if code != 200 or not data.get("access_token"):
+        raise ProviderError("Đổi mã lấy token thất bại: " + _message(data, code))
+    return _codex_credentials(data)
 
 
 # ----------------------------------------------------------------- token refresh

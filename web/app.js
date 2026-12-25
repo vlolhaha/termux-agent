@@ -8,6 +8,140 @@
   }[c]));
   const icon = (name, cls = '') => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
   const fmtNum = (n) => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n || 0);
+  const fmtInt = (n) => Number(n || 0).toLocaleString();
+
+  /* ------------------------------------------------------------- i18n */
+  const I18N = {
+    vi: {
+      newChat: 'Cuộc trò chuyện mới', searchChats: 'Tìm chat', yourChats: 'Chat của bạn',
+      toolsSkills: 'Công cụ & skill', settings: 'Cài đặt', emptyTitle: 'Bạn cần hỗ trợ gì?',
+      emptySub: 'Hỏi bất cứ điều gì, chạy tool, nạp skill hoặc gõ <code>/</code> để xem lệnh.',
+      sugExplore: 'Khám phá workspace này', sugCode: 'Viết script Python', sugSkills: 'Liệt kê skill',
+      jumpLatest: 'Cuối chat', askPlaceholder: 'Hỏi bất cứ điều gì',
+      composerHint: 'Agent có thể chạy tool · gõ <code>/</code> để xem lệnh · dữ liệu lưu tại <code>./session</code>',
+      uploadFiles: 'Tải file lên', uploadImage: 'Tải ảnh lên', chooseModel: 'Chọn model',
+      tabGeneral: 'Tổng quan', tabProviders: 'Nhà cung cấp', tabEndpoints: 'Endpoint', tabRules: 'Quy tắc (AGENTS.md)',
+      tabAddons: 'Skill & MCP', tabHistory: 'Lịch sử chat', tabStats: 'Thống kê token',
+      secModel: 'Model & kết nối', activeEndpoint: 'Endpoint đang dùng',
+      modelSearchLabel: 'Model (tìm và chọn từ danh sách API)', searchModels: 'Tìm model…', reload: 'Tải lại',
+      currentModel: 'Đang dùng:', displayName: 'Tên hiển thị', temperature: 'Temperature', maxTokens: 'Max tokens',
+      thinkingLevel: 'Mức suy nghĩ', workspace: 'Thư mục workspace', testConnection: 'Kiểm tra kết nối',
+      secLanguage: 'Ngôn ngữ', uiLang: 'Ngôn ngữ giao diện', replyLang: 'Ngôn ngữ model trả lời',
+      secAppearance: 'Giao diện', theme: 'Chủ đề', chatBackground: 'Hình nền chat',
+      secPrompt: 'System prompt thêm', extraPromptPh: 'Hướng dẫn thêm...',
+      secProviders: 'Kết nối nhà cung cấp', secAddEndpoint: 'Thêm / sửa endpoint',
+      epName: 'Tên', epType: 'Loại', epModel: 'Model mặc định', saveEndpoint: 'Lưu endpoint', newEndpoint: 'Endpoint mới',
+      secEndpointList: 'Các endpoint đã lưu (dùng được tất cả)',
+      secRules: 'Quy tắc / AGENTS.md', ruleScope: 'Phạm vi', ruleName: 'Tên file', ruleContent: 'Nội dung',
+      saveRule: 'Lưu quy tắc', newRule: 'Quy tắc mới', secRuleList: 'File quy tắc',
+      secSkillsAdd: 'Thêm / sửa skill (SKILL.md)', skillName: 'Tên skill', skillDesc: 'Mô tả', skillContent: 'Hướng dẫn (Markdown)',
+      saveSkill: 'Lưu skill', newSkill: 'Skill mới', secMcpAdd: 'Thêm MCP server', mcpName: 'Tên server', saveMcp: 'Lưu MCP server',
+      secHistory: 'Xuất / nhập lịch sử chat', historyHint: 'Xuất sẽ lưu toàn bộ chat thành file JSON. Nhập sẽ thêm chat từ file đã xuất.',
+      exportAll: 'Xuất tất cả chat', exportCurrent: 'Xuất chat hiện tại', importChats: 'Nhập chat',
+      secAboutData: 'Dữ liệu', dataHint: 'Chat lưu trong <code>./session</code>. File tải lên ở <code>./upload</code>. Ảnh nền ở <code>./background</code>.',
+      saveSettings: 'Lưu cài đặt', connectProvider: 'Kết nối nhà cung cấp',
+      connectHint: 'Đăng nhập xong, model mặc định được chọn tự động. Đổi model bằng <code>/models</code>.',
+      statsAll: 'Tất cả chat', statsCurrent: 'Chat hiện tại', toolsTitle: 'Công cụ & tích hợp',
+      tabTools: 'Tool', tabSkills: 'Skill', tabPlugins: 'Plugin', tabMcp: 'MCP', reloadAll: 'Tải lại tất cả', activity: 'Hoạt động',
+      loginBrowser: 'Đăng nhập bằng trình duyệt', loginDevice: 'Dùng mã thiết bị', connect: 'Kết nối', disconnect: 'Ngắt',
+      connected: 'đang dùng', load: 'Đang tải…', current: 'hiện tại', use: 'Dùng', edit: 'Sửa', del: 'Xoá',
+      add: 'Thêm', save: 'Lưu', cancel: 'Huỷ', close: 'Đóng',
+    },
+    en: {
+      newChat: 'New chat', searchChats: 'Search chats', yourChats: 'Your chats',
+      toolsSkills: 'Tools & skills', settings: 'Settings', emptyTitle: 'What can I help with?',
+      emptySub: 'Ask anything, run tools, load a skill or type <code>/</code> for commands.',
+      sugExplore: 'Explore this workspace', sugCode: 'Write a Python script', sugSkills: 'List skills',
+      jumpLatest: 'Latest', askPlaceholder: 'Ask anything',
+      composerHint: 'Agent can run tools · type <code>/</code> for commands · data saved in <code>./session</code>',
+      uploadFiles: 'Upload files', uploadImage: 'Upload image', chooseModel: 'Choose model',
+      tabGeneral: 'General', tabProviders: 'Providers', tabEndpoints: 'Endpoints', tabRules: 'Rules (AGENTS.md)',
+      tabAddons: 'Skills & MCP', tabHistory: 'Chat history', tabStats: 'Token stats',
+      secModel: 'Model & connection', activeEndpoint: 'Active endpoint',
+      modelSearchLabel: 'Model (search and pick from the API list)', searchModels: 'Search models…', reload: 'Reload',
+      currentModel: 'Current:', displayName: 'Display name', temperature: 'Temperature', maxTokens: 'Max tokens',
+      thinkingLevel: 'Thinking level', workspace: 'Workspace directory', testConnection: 'Test connection',
+      secLanguage: 'Language', uiLang: 'Interface language', replyLang: 'Model reply language',
+      secAppearance: 'Appearance', theme: 'Theme', chatBackground: 'Chat background',
+      secPrompt: 'Extra system prompt', extraPromptPh: 'Additional instructions...',
+      secProviders: 'Connect a provider', secAddEndpoint: 'Add / edit endpoint',
+      epName: 'Name', epType: 'Type', epModel: 'Default model', saveEndpoint: 'Save endpoint', newEndpoint: 'New endpoint',
+      secEndpointList: 'Saved endpoints (all are usable)',
+      secRules: 'Rules / AGENTS.md', ruleScope: 'Scope', ruleName: 'File name', ruleContent: 'Content',
+      saveRule: 'Save rule', newRule: 'New rule', secRuleList: 'Rule files',
+      secSkillsAdd: 'Add / edit skill (SKILL.md)', skillName: 'Skill name', skillDesc: 'Description', skillContent: 'Instructions (Markdown)',
+      saveSkill: 'Save skill', newSkill: 'New skill', secMcpAdd: 'Add MCP server', mcpName: 'Server name', saveMcp: 'Save MCP server',
+      secHistory: 'Export / import chat history', historyHint: 'Export saves every chat as a JSON file. Import adds chats from an exported file.',
+      exportAll: 'Export all chats', exportCurrent: 'Export current chat', importChats: 'Import chats',
+      secAboutData: 'Data', dataHint: 'Chats are saved in <code>./session</code>. Uploaded files are in <code>./upload</code>. Background images are in <code>./background</code>.',
+      saveSettings: 'Save settings', connectProvider: 'Connect a provider',
+      connectHint: 'After login, the default model is selected automatically. Change the model with <code>/models</code>.',
+      statsAll: 'All chats', statsCurrent: 'Current chat', toolsTitle: 'Tools & integrations',
+      tabTools: 'Tools', tabSkills: 'Skills', tabPlugins: 'Plugins', tabMcp: 'MCP', reloadAll: 'Reload all', activity: 'Activity',
+      loginBrowser: 'Sign in with browser', loginDevice: 'Use device code', connect: 'Connect', disconnect: 'Disconnect',
+      connected: 'active', load: 'Loading…', current: 'current', use: 'Use', edit: 'Edit', del: 'Delete',
+      add: 'Add', save: 'Save', cancel: 'Cancel', close: 'Close',
+    },
+  };
+  function t(key, fallback = '') {
+    const lang = (state && state.config && state.config.ui_lang) || 'vi';
+    return (I18N[lang] && I18N[lang][key]) || I18N.vi[key] || fallback || key;
+  }
+  function applyI18n() {
+    const lang = (state.config.ui_lang === 'en') ? 'en' : 'vi';
+    document.documentElement.lang = lang;
+    $$('[data-i18n]').forEach((el) => { const key = el.dataset.i18n; if (I18N[lang][key]) el.innerHTML = I18N[lang][key]; });
+    $$('[data-i18n-ph]').forEach((el) => { const key = el.dataset.i18nPh; if (I18N[lang][key]) el.placeholder = I18N[lang][key]; });
+  }
+
+  /* ------------------------------------------------------- fuzzy matching */
+  // Score a query against a target string; higher is better, 0 means no match.
+  function fuzzyScore(target, query) {
+    const text = String(target || '').toLowerCase();
+    const q = String(query || '').toLowerCase().trim();
+    if (!q) return 1;
+    if (text === q) return 1000;
+    if (text.startsWith(q)) return 900 - Math.min(text.length, 80);
+    const wordStart = new RegExp('(^|[^a-z0-9])' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(text);
+    if (wordStart) return 800 - Math.min(text.length, 80);
+    const at = text.indexOf(q);
+    if (at >= 0) return 700 - at - Math.min(text.length, 80) * 0.2;
+    // subsequence match: every query char appears in order
+    let pos = 0, gaps = 0, first = -1, last = -1;
+    for (const ch of q) {
+      const found = text.indexOf(ch, pos);
+      if (found < 0) return 0;
+      if (first < 0) first = found;
+      gaps += found - pos;
+      last = found;
+      pos = found + 1;
+    }
+    const span = last - first + 1;
+    const density = q.length / Math.max(span, 1);
+    return 300 + density * 200 - gaps * 2 - Math.min(text.length, 120) * 0.1;
+  }
+  function rankBySearch(items, query, textOf) {
+    const q = String(query || '').trim();
+    if (!q) return items.slice();
+    return items.map((item) => ({ item, score: fuzzyScore(textOf(item), q) }))
+      .filter((row) => row.score > 0)
+      .sort((a, b) => b.score - a.score || String(textOf(a.item)).localeCompare(String(textOf(b.item))))
+      .map((row) => row.item);
+  }
+
+  const THINKING_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh'];
+  const THINKING_DESC = {
+    minimal: { vi: 'Gần như không suy nghĩ, trả lời nhanh', en: 'Almost no thinking, fastest replies' },
+    low: { vi: 'Suy nghĩ ít, nhanh', en: 'Light thinking, fast' },
+    medium: { vi: 'Cân bằng (mặc định)', en: 'Balanced (default)' },
+    high: { vi: 'Suy nghĩ sâu hơn', en: 'Deeper reasoning' },
+    xhigh: { vi: 'Suy nghĩ tối đa', en: 'Maximum reasoning' },
+  };
+  function supportsThinking(model, provider) {
+    const m = String(model || '').toLowerCase();
+    if (provider === 'openai-codex') return true;
+    return /(^|[/\-_])(o1|o3|o4|gpt-5|codex|deepseek-r1|deepseek-reasoner|qwq|qwen3|claude.*(thinking|opus|sonnet)|gemini-2\.5|gemini-3|grok-[34]|kimi-k2-thinking|magistral)/.test(m) || /thinking|reasoning/.test(m);
+  }
 
   function isMobileDevice() {
     const ua = navigator.userAgent || '';
@@ -24,7 +158,8 @@
     busy: false, controller: null, pendingFiles: [],
     slashItems: [], slashIndex: 0, slashOpen: false,
     live: null, liveRaw: '', liveThought: '', toolCards: new Map(),
-    currentToolsTab: 'tools',
+    currentToolsTab: 'tools', languages: [], modelGroups: [], pickerMode: 'chat',
+    thinkingCb: null, settingsTab: 'general', statsMode: 'all',
   };
 
   /* ------------------------------------------------------------------ API */
@@ -209,7 +344,24 @@
     }
     renderActivity(session ? session.activity || [] : []);
     updateTokenBadge(session ? session.totals : null);
-    scrollBottom();
+    updateContextInfo();
+    // Opening a chat must land at the newest message, even after images load.
+    scrollBottom(true);
+    requestAnimationFrame(() => scrollBottom(true));
+    setTimeout(() => scrollBottom(true), 80);
+    setTimeout(() => scrollBottom(true), 350);
+    thread.querySelectorAll('img').forEach((img) => img.addEventListener('load', () => scrollBottom(true), { once: true }));
+  }
+
+  function updateContextInfo() {
+    const el = $('#contextInfo');
+    if (!el) return;
+    const session = state.session;
+    const msgs = (session && session.messages) || [];
+    if (!msgs.length) { el.textContent = ''; return; }
+    const chars = JSON.stringify(msgs).length;
+    const estimate = Math.round(chars / 4);
+    el.textContent = `Context ~${fmtNum(estimate)} tok · ${msgs.length} msg`;
   }
 
   function buildEmpty() {
@@ -290,6 +442,7 @@
   function createLiveMessage() {
     const wrap = document.createElement('div');
     wrap.className = 'msg assistant';
+    wrap.dataset.phase = 'connecting';
     wrap.innerHTML = `<div class="msg-head"><span class="dot"></span><span>Assistant</span><span class="live-status">Đang kết nối…</span></div>
       <details class="thought hidden"><summary>${icon('brain')}<span>Thought process</span></summary><div class="thought-body"></div></details>
       <div class="tools"></div><div class="md cursor"></div>
@@ -302,6 +455,21 @@
     const el = $('#scroll');
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
     if (force || near) el.scrollTop = el.scrollHeight;
+    updateJumpButton();
+  }
+
+  function updateJumpButton() {
+    const el = $('#scroll');
+    const btn = $('#jumpLatest');
+    if (!el || !btn) return;
+    const away = el.scrollHeight - el.scrollTop - el.clientHeight > 220;
+    btn.classList.toggle('hidden', !away || !(state.session && state.session.messages && state.session.messages.length));
+  }
+
+  function jumpToLatest() {
+    const el = $('#scroll');
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    updateJumpButton();
   }
 
   async function sendMessage(text, attachments = []) {
@@ -385,19 +553,33 @@
     dispatchEvent(eventName, data);
   }
 
+  function setPhase(live, phase, text) {
+    const el = live || state.live;
+    if (!el) return;
+    el.dataset.phase = phase;
+    const status = el.querySelector('.live-status');
+    if (status && text !== undefined) status.textContent = text;
+  }
+
   function dispatchEvent(kind, data) {
     const live = state.live;
     if (!live) return;
     const md = live.querySelector('.md');
     const thought = live.querySelector('.thought');
-    const status = live.querySelector('.live-status');
     switch (kind) {
-      case 'status':
-        if (status) status.textContent = data.text || '';
+      case 'status': {
+        const text = data.text || '';
+        if (!text) { setPhase(live, 'done', ''); break; }
+        let phase = 'thinking';
+        if (/tool/i.test(text)) phase = 'tool';
+        else if (/trả lời|stream|viết|writing/i.test(text)) phase = 'typing';
+        setPhase(live, phase, text);
         break;
+      }
       case 'token':
         state.liveRaw += data.delta || '';
         if (md) md.innerHTML = renderMarkdown(state.liveRaw);
+        setPhase(live, 'typing', state.config.ui_lang === 'en' ? 'Writing reply…' : 'Đang viết câu trả lời…');
         scrollBottom();
         break;
       case 'reasoning': {
@@ -407,6 +589,7 @@
           thought.classList.add('live');
           thought.querySelector('.thought-body').textContent = state.liveThought;
         }
+        setPhase(live, 'thinking', state.config.ui_lang === 'en' ? 'Thinking…' : 'Đang suy nghĩ…');
         scrollBottom();
         break;
       }
@@ -420,6 +603,7 @@
           <span class="tool-meta">running…</span></summary><pre>Running…</pre>`;
         live.querySelector('.tools').appendChild(card);
         state.toolCards.set(data.id, card);
+        setPhase(live, 'tool', (state.config.ui_lang === 'en' ? 'Running tool: ' : 'Đang chạy tool: ') + (data.name || ''));
         pushActivity({ type: 'tool_start', name: data.name, label: data.label, ts: Date.now() / 1000 });
         scrollBottom();
         break;
@@ -431,6 +615,7 @@
           card.querySelector('.tool-meta').textContent = (data.duration_ms || 0) + 'ms';
           card.querySelector('pre').textContent = data.result || '';
         }
+        setPhase(live, 'thinking', state.config.ui_lang === 'en' ? 'Thinking…' : 'Đang suy nghĩ…');
         pushActivity({ type: 'tool_end', name: data.name, error: data.error, duration_ms: data.duration_ms, ts: Date.now() / 1000 });
         break;
       }
@@ -468,12 +653,15 @@
         banner.className = 'error-banner';
         banner.textContent = data.message || 'Unknown error';
         live.insertBefore(banner, md);
+        setPhase(live, 'done', state.config.ui_lang === 'en' ? 'Error' : 'Lỗi');
         pushActivity({ type: 'error', text: data.message, ts: Date.now() / 1000 });
         break;
       }
       case 'done':
         if (md) md.innerHTML = renderMarkdown((data.message && data.message.content) || state.liveRaw);
+        setPhase(live, 'done', state.config.ui_lang === 'en' ? 'Done' : 'Xong');
         pushActivity({ type: 'done', ts: Date.now() / 1000 });
+        updateContextInfo();
         break;
       default:
         if (data.text) pushActivity({ type: kind, text: data.text, ts: Date.now() / 1000 });
@@ -711,13 +899,11 @@
         break;
       case '/connect': openConnect(); break;
       case '/settings': openSettings(); break;
-      case '/model': openModelMenu(); break;
+      case '/model': case '/models': openModelPicker(); break;
+      case '/thinking': openThinkingModal(t('thinkingLevel'), (level) => setThinking(level)); break;
+      case '/stats': openStats(); break;
       case '/tools': openTools(); break;
-      case '/usage': {
-        const t = state.session && state.session.totals || {};
-        toast(`Prompt ${fmtNum(t.prompt_tokens)} · Completion ${fmtNum(t.completion_tokens)} · Total ${fmtNum(t.total_tokens)}`);
-        break;
-      }
+      case '/usage': openStats(); break;
       case '/todo': {
         const activity = (state.session && state.session.activity) || [];
         const last = [...activity].reverse().find((a) => a.type === 'todos');
@@ -740,76 +926,539 @@
   async function loadConfig() {
     const data = await api('/api/config');
     state.config = data.config || {};
-    applyTheme(state.config.theme || 'dark');
-    $('#modelLabel').textContent = state.config.model || 'Select a model';
+    applyTheme(state.config.theme || 'light');
+    applyI18n();
+    applyBackground(state.config.background || '');
+    $('#modelLabel').textContent = state.config.model || t('chooseModel');
+    $('#modelLabel').title = state.config.model || '';
   }
 
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === 'light' ? '#ffffff' : '#171717';
     $('#themeBtn').innerHTML = icon(theme === 'light' ? 'moon' : 'sun');
   }
 
-  function openSettings() {
+  function applyBackground(name) {
+    const app = $('#app');
+    if (name) {
+      document.documentElement.style.setProperty('--chat-bg', `url('/api/background?file=${encodeURIComponent(name)}')`);
+      app.classList.add('has-bg');
+    } else {
+      document.documentElement.style.removeProperty('--chat-bg');
+      app.classList.remove('has-bg');
+    }
+  }
+
+  async function loadLanguages() {
+    if (state.languages.length) return;
+    try {
+      const res = await api('/api/languages');
+      state.languages = res.languages || [];
+    } catch (_) { state.languages = []; }
+    const list = $('#replyLangList');
+    if (list) {
+      list.innerHTML = `<option value="auto" label="Auto"></option>` + state.languages.map((l) =>
+        `<option value="${esc(l.en)}" label="${esc(l.vi)} (${esc(l.code)})"></option>`).join('');
+    }
+  }
+
+  /* -------------------------------------------------------------- settings */
+  let settingsModels = [];
+
+  function switchSettingsTab(tab) {
+    state.settingsTab = tab;
+    $$('#settingsNav button').forEach((b) => b.classList.toggle('active', b.dataset.stab === tab));
+    $$('#settingsModal .settings-pane').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== tab));
+    if (tab === 'providers') renderConnect($('#settingsConnectBody'));
+    if (tab === 'endpoints') refreshEndpoints();
+    if (tab === 'rules') refreshRules();
+    if (tab === 'addons') refreshAddons();
+    if (tab === 'history') loadBackgroundList();
+    if (tab === 'stats') refreshSettingsStats();
+  }
+
+  async function openSettings() {
     const c = state.config;
-    $('#cfgBase').value = c.base_url || '';
-    $('#cfgKey').value = c.api_key || '';
+    closeModals();
+    openModal('settingsModal');
+    const sel = $('#cfgEndpoint');
+    const eps = c.endpoints || [];
+    sel.innerHTML = eps.length
+      ? eps.map((e) => `<option value="${esc(e.id)}" ${e.active ? 'selected' : ''}>${esc(e.name || e.provider_name || e.id)}</option>`).join('')
+      : '<option value="">(no endpoint)</option>';
     $('#cfgModel').value = c.model || '';
+    $('#cfgModelCurrent').textContent = c.model || '—';
     $('#cfgModelName').value = c.model_name || 'Assistant';
     $('#cfgTemp').value = c.temperature ?? 0.7;
     $('#cfgMaxTokens').value = c.max_tokens ?? 8192;
     $('#cfgCwd').value = c.cwd || '';
     $('#cfgExtra').value = c.system_prompt_extra || '';
-    $('#cfgTheme').value = c.theme || 'dark';
-    $('#connStatus').textContent = c.has_api_key ? 'API key đã được lưu.' : 'Chưa có API key.';
-    openModal('settingsModal');
+    $('#cfgEffort').value = c.reasoning_effort || 'medium';
+    $('#cfgTheme').value = c.theme || 'light';
+    $('#cfgUiLang').value = c.ui_lang === 'en' ? 'en' : 'vi';
+    $('#connStatus').textContent = c.has_api_key ? 'API key saved.' : 'No API key.';
+    await loadLanguages();
+    $('#cfgReplyLang').value = c.reply_language || 'auto';
+    await loadBackgroundList();
+    await loadSettingsModels();
+    switchSettingsTab(state.settingsTab || 'general');
+  }
+
+  async function loadSettingsModels() {
+    const box = $('#cfgModelResults');
+    box.innerHTML = `<div class="row-meta">${t('load')}</div>`;
+    try {
+      const res = await api('/api/models');
+      settingsModels = res.models || [];
+    } catch (err) {
+      settingsModels = [];
+      box.innerHTML = `<div class="row-error">${esc(err.message)}</div>`;
+      return;
+    }
+    renderSettingsModelResults();
+  }
+
+  function renderSettingsModelResults() {
+    const box = $('#cfgModelResults');
+    const query = ($('#cfgModelSearch')?.value || '').trim();
+    const current = $('#cfgModel').value || state.config.model || '';
+    const ranked = rankBySearch(settingsModels, query, (m) => m);
+    if (!ranked.length) {
+      box.innerHTML = `<div class="row-meta">${settingsModels.length ? 'No match' : 'No models. Check the endpoint API key / base URL.'}</div>`;
+      return;
+    }
+    box.innerHTML = ranked.map((m) => `<button type="button" class="model-result ${m === current ? 'active' : ''}" data-model="${esc(m)}">
+        <span>${esc(m)}</span><small>${esc(state.config.endpoints?.find((e) => e.active)?.name || '')}</small></button>`).join('');
+    box.querySelectorAll('.model-result').forEach((btn) => btn.addEventListener('click', () => {
+      $('#cfgModel').value = btn.dataset.model;
+      $('#cfgModelCurrent').textContent = btn.dataset.model;
+      renderSettingsModelResults();
+    }));
   }
 
   async function saveSettings() {
+    const model = ($('#cfgModel').value || '').trim();
     const config = {
-      base_url: $('#cfgBase').value.trim().replace(/\/$/, ''),
-      api_key: $('#cfgKey').value.trim(),
-      model: $('#cfgModel').value.trim(),
       model_name: $('#cfgModelName').value.trim() || 'Assistant',
       temperature: Number($('#cfgTemp').value || 0.7),
       max_tokens: Number($('#cfgMaxTokens').value || 8192),
       cwd: $('#cfgCwd').value.trim(),
       system_prompt_extra: $('#cfgExtra').value,
       theme: $('#cfgTheme').value,
-      provider: 'custom',
+      ui_lang: $('#cfgUiLang').value,
+      reply_language: ($('#cfgReplyLang').value || 'auto').trim() || 'auto',
+      reasoning_effort: $('#cfgEffort').value,
+      background: $('#cfgBackground').value || '',
     };
+    if (model) config.model = model;
     try {
       const res = await api('/api/config', { method: 'POST', body: JSON.stringify({ config }) });
       state.config = res.config;
       applyTheme(state.config.theme);
-      $('#modelLabel').textContent = state.config.model || 'Select a model';
+      applyI18n();
+      applyBackground(state.config.background || '');
+      $('#modelLabel').textContent = state.config.model || t('chooseModel');
       closeModals();
-      toast('Đã lưu cấu hình');
-    } catch (err) { toast('Lỗi: ' + err.message); }
+      toast(state.config.ui_lang === 'en' ? 'Settings saved' : 'Đã lưu cài đặt');
+    } catch (err) { toast('Error: ' + err.message); }
+  }
+
+  /* ------------------------------------------------------------ endpoints */
+  async function refreshEndpoints() {
+    const list = $('#epList');
+    if (!list) return;
+    try {
+      const res = await api('/api/endpoints');
+      const eps = res.endpoints || [];
+      list.innerHTML = eps.length ? eps.map((e) => `
+        <div class="list-row endpoint-row ${e.active ? 'current' : ''}">
+          <div class="row-title">${esc(e.name || e.provider_name || e.id)}
+            ${e.active ? `<span class="pill">${t('current')}</span>` : ''}
+            <span class="pill">${esc(e.provider || 'custom')}</span></div>
+          <div class="row-meta">${esc(e.base_url || '(no base url)')}${e.model ? ' · ' + esc(e.model) : ''}</div>
+          <div class="btn-row" style="margin-top:8px">
+            ${e.active ? '' : `<button class="mini-btn" data-act="use">${t('use')}</button>`}
+            <button class="mini-btn" data-act="edit">${t('edit')}</button>
+            <button class="mini-btn" data-act="del">${t('del')}</button>
+          </div>
+        </div>`).join('') : `<div class="empty-note">No endpoints yet.</div>`;
+      list.querySelectorAll('.endpoint-row').forEach((row, index) => {
+        const ep = eps[index];
+        row.querySelector('[data-act="use"]')?.addEventListener('click', async () => {
+          await api('/api/endpoints/select', { method: 'POST', body: JSON.stringify({ id: ep.id }) });
+          await afterConnect();
+          await openSettings();
+          toast('Endpoint: ' + (ep.name || ep.id));
+        });
+        row.querySelector('[data-act="edit"]').addEventListener('click', () => {
+          $('#epName').value = ep.name || '';
+          $('#epProvider').value = ep.provider || 'custom';
+          $('#epBase').value = ep.base_url || '';
+          $('#epKey').value = '';
+          $('#epKey').placeholder = ep.has_api_key ? '(leave empty to keep)' : 'sk-...';
+          $('#epModel').value = ep.model || '';
+          $('#epSaveBtn').dataset.editing = ep.id;
+        });
+        row.querySelector('[data-act="del"]').addEventListener('click', async () => {
+          if (!confirm('Delete endpoint ' + (ep.name || ep.id) + '?')) return;
+          await api('/api/endpoints/' + encodeURIComponent(ep.id), { method: 'DELETE' });
+          await afterConnect();
+          refreshEndpoints();
+        });
+      });
+    } catch (err) { list.innerHTML = `<div class="row-error">${esc(err.message)}</div>`; }
+  }
+
+  async function saveEndpointForm() {
+    const status = $('#epStatus');
+    const editing = $('#epSaveBtn').dataset.editing || '';
+    const data = {
+      name: $('#epName').value.trim() || 'My endpoint',
+      provider: $('#epProvider').value,
+      base_url: $('#epBase').value.trim(),
+      model: $('#epModel').value.trim(),
+    };
+    if (editing) data.id = editing;
+    const key = $('#epKey').value.trim();
+    if (key || !editing) data.api_key = key;
+    status.textContent = t('load');
+    try {
+      await api('/api/endpoints', { method: 'POST', body: JSON.stringify({ endpoint: data, select: !editing ? true : undefined }) });
+      status.textContent = '';
+      delete $('#epSaveBtn').dataset.editing;
+      $('#epKey').value = '';
+      await afterConnect();
+      await openSettings();
+      switchSettingsTab('endpoints');
+      toast('Endpoint saved');
+    } catch (err) { status.textContent = 'Error: ' + err.message; }
+  }
+
+  /* ---------------------------------------------------------------- rules */
+  async function refreshRules() {
+    const list = $('#ruleList');
+    if (!list) return;
+    try {
+      const res = await api('/api/rules');
+      const rules = res.rules || [];
+      list.innerHTML = rules.length ? rules.map((r, i) => `
+        <div class="list-row rule-row">
+          <div class="row-title">${icon('file')}${esc(r.name)} <span class="pill">${esc(r.scope)}</span></div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="mini-btn" data-act="edit">${t('edit')}</button>
+            <button class="mini-btn" data-act="del">${t('del')}</button>
+          </div>
+        </div>`).join('') : `<div class="empty-note">No rule files yet.</div>`;
+      list.querySelectorAll('.rule-row').forEach((row, index) => {
+        const rule = rules[index];
+        row.querySelector('[data-act="edit"]').addEventListener('click', () => {
+          $('#ruleScope').value = rule.scope;
+          $('#ruleName').value = rule.name;
+          $('#ruleContent').value = rule.content || '';
+          $('#ruleName').disabled = rule.scope === 'workspace';
+        });
+        row.querySelector('[data-act="del"]').addEventListener('click', async () => {
+          if (!confirm('Delete ' + rule.name + '?')) return;
+          await api('/api/rules?scope=' + encodeURIComponent(rule.scope) + '&name=' + encodeURIComponent(rule.name), { method: 'DELETE' });
+          refreshRules();
+        });
+      });
+    } catch (err) { list.innerHTML = `<div class="row-error">${esc(err.message)}</div>`; }
+  }
+
+  async function saveRuleForm() {
+    const scope = $('#ruleScope').value;
+    const name = scope === 'workspace' ? 'AGENTS.md' : ($('#ruleName').value.trim() || 'AGENTS.md');
+    try {
+      const res = await api('/api/rules', { method: 'POST', body: JSON.stringify({ scope, name, content: $('#ruleContent').value }) });
+      toast('Rule saved');
+      renderRulesList(res.rules || []);
+    } catch (err) { toast('Error: ' + err.message); }
+  }
+
+  function renderRulesList(rules) {
+    const list = $('#ruleList');
+    if (!list) return;
+    list.dataset.rules = JSON.stringify(rules);
+    refreshRules();
+  }
+
+  /* -------------------------------------------------------- skills & MCP */
+  async function refreshAddons() {
+    const skillsBox = $('#settingsSkillsList');
+    const mcpBox = $('#settingsMcpList');
+    try {
+      const sk = await api('/api/skills');
+      const skills = sk.skills || [];
+      skillsBox.innerHTML = skills.length ? skills.map((s) => `
+        <div class="list-row"><div class="row-title">${icon('spark')}${esc(s.name)}</div>
+          <div class="row-meta">${esc(s.description || '')}</div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="mini-btn" data-act="edit" data-name="${esc(s.name)}">${t('edit')}</button>
+            <button class="mini-btn" data-act="del" data-name="${esc(s.name)}">${t('del')}</button>
+          </div></div>`).join('') : `<div class="empty-note">No skills yet.</div>`;
+      skillsBox.querySelectorAll('[data-act="edit"]').forEach((btn) => btn.addEventListener('click', async () => {
+        try {
+          const res = await api('/api/skills/' + encodeURIComponent(btn.dataset.name));
+          const s = res.skill;
+          $('#skillName').value = s.name; $('#skillDesc').value = s.description || ''; $('#skillContent').value = s.content || '';
+        } catch (err) { toast('Error: ' + err.message); }
+      }));
+      skillsBox.querySelectorAll('[data-act="del"]').forEach((btn) => btn.addEventListener('click', async () => {
+        if (!confirm('Delete skill ' + btn.dataset.name + '?')) return;
+        await api('/api/skills?name=' + encodeURIComponent(btn.dataset.name), { method: 'DELETE' });
+        afterConnect(); refreshAddons();
+      }));
+    } catch (err) { skillsBox.innerHTML = `<div class="row-error">${esc(err.message)}</div>`; }
+    try {
+      const mc = await api('/api/mcp');
+      const servers = mc.servers || [];
+      mcpBox.innerHTML = servers.length ? servers.map((s) => `
+        <div class="list-row"><div class="row-title">${icon('bolt')}${esc(s.name)} <span class="pill">${esc(s.mode)}</span>
+          ${s.error ? '<span class="pill">error</span>' : ''}</div>
+          <div class="row-meta">${(s.tools || []).length} tools${s.error ? ' · ' + esc(s.error) : ''}</div>
+          <div class="btn-row" style="margin-top:8px"><button class="mini-btn" data-act="del" data-name="${esc(s.name)}">${t('del')}</button></div></div>`).join('')
+        : `<div class="empty-note">No MCP servers yet.</div>`;
+      mcpBox.querySelectorAll('[data-act="del"]').forEach((btn) => btn.addEventListener('click', async () => {
+        if (!confirm('Delete MCP ' + btn.dataset.name + '?')) return;
+        await api('/api/mcp?name=' + encodeURIComponent(btn.dataset.name), { method: 'DELETE' });
+        afterConnect(); refreshAddons();
+      }));
+    } catch (err) { mcpBox.innerHTML = `<div class="row-error">${esc(err.message)}</div>`; }
+  }
+
+  /* ---------------------------------------------------------- stats views */
+  function statsCards(stats, extra) {
+    const s = stats || {};
+    return `<div class="stats-grid">
+      <div class="stat-card"><div class="s-label">Input tokens</div><div class="s-value">${fmtInt(s.input)}</div></div>
+      <div class="stat-card"><div class="s-label">Output tokens</div><div class="s-value">${fmtInt(s.output)}</div></div>
+      <div class="stat-card"><div class="s-label">Cache (read)</div><div class="s-value">${fmtInt(s.cache)}</div></div>
+      <div class="stat-card"><div class="s-label">Cache (write)</div><div class="s-value">${fmtInt(s.cache_write)}</div></div>
+      <div class="stat-card total"><div class="s-label">Total tokens</div><div class="s-value">${fmtInt(s.total)}</div></div>
+      <div class="stat-card"><div class="s-label">Chats · messages</div><div class="s-value">${fmtInt(s.sessions || 0)} · ${fmtInt(s.messages || 0)}</div></div>
+    </div>${extra || ''}`;
+  }
+
+  async function fetchStats() {
+    const sid = state.session ? state.session.id : '';
+    const res = await api('/api/stats' + (sid ? '?session_id=' + encodeURIComponent(sid) : ''));
+    state.statsData = res;
+    return res;
+  }
+
+  async function openStats() {
+    openModal('statsModal');
+    state.statsMode = 'all';
+    $$('#statsTabs button').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'all'));
+    $('#statsBody').innerHTML = `<div class="row-meta">${t('load')}</div>`;
+    try {
+      const res = await fetchStats();
+      renderStatsBody(res, 'all');
+    } catch (err) { $('#statsBody').innerHTML = `<div class="row-error">${esc(err.message)}</div>`; }
+  }
+
+  function renderStatsBody(res, mode) {
+    const data = mode === 'current' ? (res.current || {}) : (res.all || {});
+    const extra = mode === 'current' && !res.current
+      ? `<div class="row-meta">No chat selected.</div>` : '';
+    $('#statsBody').innerHTML = statsCards(data, extra);
+  }
+
+  async function refreshSettingsStats() {
+    const box = $('#settingsStats');
+    if (!box) return;
+    box.innerHTML = `<div class="row-meta">${t('load')}</div>`;
+    try {
+      const res = await fetchStats();
+      box.innerHTML = `<div class="section-title">${esc(t('statsAll'))}</div>` + statsCards(res.all, '') +
+        `<div class="section-title" style="margin-top:14px">${esc(t('statsCurrent'))}</div>` +
+        (res.current ? statsCards(res.current, '') : `<div class="row-meta">No chat selected.</div>`);
+    } catch (err) { box.innerHTML = `<div class="row-error">${esc(err.message)}</div>`; }
+  }
+
+  /* --------------------------------------------------------- backgrounds */
+  async function loadBackgroundList() {
+    const sel = $('#cfgBackground');
+    if (!sel) return;
+    const current = state.config.background || '';
+    try {
+      const res = await api('/api/backgrounds');
+      const names = res.backgrounds || [];
+      sel.innerHTML = `<option value="">None</option>` + names.map((n) =>
+        `<option value="${esc(n)}" ${n === current ? 'selected' : ''}>${esc(n)}</option>`).join('');
+      if (current && !names.includes(current)) {
+        sel.innerHTML += `<option value="${esc(current)}" selected>${esc(current)}</option>`;
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  function readFileBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadBackground(file) {
+    if (!file) return;
+    try {
+      const data = await readFileBase64(file);
+      const res = await api('/api/background', { method: 'POST', body: JSON.stringify({ name: file.name, data, select: true }) });
+      state.config.background = res.background || res.name;
+      applyBackground(state.config.background);
+      await loadBackgroundList();
+      toast('Background saved: ' + res.name);
+    } catch (err) { toast('Error: ' + err.message, 5000); }
+  }
+
+  /* ------------------------------------------------------- history files */
+  async function downloadExport(sessionId = '') {
+    const url = '/api/export' + (sessionId ? '?session=' + encodeURIComponent(sessionId) : '');
+    const res = await fetch(url);
+    if (!res.ok) { toast('Export failed'); return; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `chat-${sessionId || 'all'}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  async function importHistoryFile(file) {
+    const status = $('#historyStatus');
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const res = await api('/api/import', { method: 'POST', body: JSON.stringify(data) });
+      if (status) status.textContent = `Imported ${res.imported} chat(s)`;
+      await loadSessions();
+      renderSessionList();
+      toast(`Imported ${res.imported} chat(s)`);
+    } catch (err) {
+      if (status) status.textContent = 'Error: ' + err.message;
+      toast('Import error: ' + err.message, 5000);
+    }
   }
 
   /* ---------------------------------------------------------- model picker */
-  async function openModelMenu() {
-    const menu = $('#modelMenu');
-    menu.innerHTML = `<button class="model-row" data-model="">Custom…</button>`;
-    menu.classList.remove('hidden');
+  function openModelMenu() { openModelPicker(); }
+
+  async function openModelPicker() {
+    openModal('modelPickerModal');
+    $('#modelSearch').value = '';
+    const body = $('#modelPickerBody');
+    body.innerHTML = `<div class="empty-note">${t('load')}</div>`;
     try {
-      const res = await api('/api/models');
-      const models = res.models || [];
-      menu.innerHTML = models.length
-        ? models.map((m) => `<button class="model-row" data-model="${esc(m)}">${icon('spark')}<span>${esc(m)}</span></button>`).join('')
-        : `<div class="popover-note">Không lấy được model. Kiểm tra Base URL / API key trong Settings.</div>`;
-      menu.querySelectorAll('.model-row').forEach((btn) => btn.addEventListener('click', async () => {
-        const model = btn.dataset.model;
-        if (!model) { menu.classList.add('hidden'); openSettings(); return; }
-        await api('/api/config', { method: 'POST', body: JSON.stringify({ config: { model } }) });
-        state.config.model = model;
-        $('#modelLabel').textContent = model;
-        menu.classList.add('hidden');
-        toast('Đã chọn model: ' + model);
-      }));
+      const res = await api('/api/models?all=1');
+      state.modelGroups = res.groups || [];
     } catch (err) {
-      menu.innerHTML = `<div class="popover-note">${esc(err.message)}</div>`;
+      state.modelGroups = [];
+      body.innerHTML = `<div class="empty-note">${esc(err.message)}</div>`;
+      return;
     }
+    renderModelPicker('');
+    setTimeout(() => $('#modelSearch')?.focus(), 40);
+  }
+
+  function renderModelPicker(query) {
+    const body = $('#modelPickerBody');
+    const q = String(query || '').trim();
+    const groups = state.modelGroups.map((group, gi) => {
+      const nameText = `${group.name || ''} ${group.provider || ''} ${group.base_url || ''}`;
+      const groupScore = q ? fuzzyScore(nameText, q) : 1;
+      const rows = (group.models || []).map((model, mi) => {
+        const modelScore = q ? fuzzyScore(model, q) : 1;
+        // A model match is stronger than a provider-only match.
+        const score = Math.max(modelScore, groupScore > 0 ? groupScore * 0.6 : 0);
+        return { model, mi, score };
+      }).filter((row) => !q || row.score > 0);
+      rows.sort((a, b) => (q ? b.score - a.score : a.mi - b.mi) || a.model.localeCompare(b.model));
+      const best = rows.length ? Math.max(...rows.map((r) => r.score)) : 0;
+      return { group, gi, rows, best };
+    }).filter((entry) => entry.rows.length > 0 || entry.group.error);
+    if (q) groups.sort((a, b) => b.best - a.best || a.gi - b.gi);
+    if (!groups.length) {
+      body.innerHTML = `<div class="empty-note">No models match "${esc(q)}".</div>`;
+      return;
+    }
+    body.innerHTML = groups.map(({ group, rows }, idx) => `
+      <div class="model-group" data-group="${idx}">
+        <div class="model-group-head" data-toggle="${idx}">
+          <svg class="chev"><use href="#i-chevron"/></svg>
+          <span class="g-name">${esc(group.name || group.id || group.provider)}</span>
+          ${group.active ? `<span class="pill">${esc(t('current'))}</span>` : ''}
+          <span class="g-meta">${esc(group.provider || '')} · ${rows.length} models</span>
+        </div>
+        <div class="model-group-body">
+          ${rows.length ? rows.map(({ model }) => `<button class="model-item ${group.active && model === (state.config.model || '') ? 'active' : ''}" data-group-id="${esc(group.id)}" data-model="${esc(model)}">
+            ${icon('spark')}<span class="m-name">${esc(model)}</span>
+            ${supportsThinking(model, group.provider) ? `<span class="m-tag">thinking</span>` : ''}</button>`).join('')
+            : `<div class="row-meta" style="padding:10px">${esc(group.error || 'No models')}</div>`}
+        </div>
+      </div>`).join('');
+    body.querySelectorAll('.model-group-head').forEach((head) => head.addEventListener('click', () => {
+      head.parentElement.classList.toggle('collapsed');
+    }));
+    body.querySelectorAll('.model-item').forEach((btn) => btn.addEventListener('click', () => {
+      const group = state.modelGroups.find((g) => String(g.id) === btn.dataset.groupId);
+      const model = btn.dataset.model;
+      if (group && supportsThinking(model, group.provider)) {
+        openThinkingModal(model, (effort) => applyModel(group.id, model, effort));
+      } else {
+        applyModel(group ? group.id : '', model, '');
+      }
+    }));
+  }
+
+  async function applyModel(endpointId, model, effort) {
+    const payload = { model };
+    if (endpointId) payload.endpoint_id = endpointId;
+    if (effort) payload.reasoning_effort = effort;
+    try {
+      const res = await api('/api/model', { method: 'POST', body: JSON.stringify(payload) });
+      state.config = res.config || state.config;
+      $('#modelLabel').textContent = model;
+      closeModals();
+      toast((state.config.ui_lang === 'en' ? 'Model: ' : 'Đã chọn model: ') + model + (effort ? ` · ${effort}` : ''));
+    } catch (err) { toast('Error: ' + err.message); }
+  }
+
+  /* --------------------------------------------------------------- thinking */
+  function openThinkingModal(title, cb) {
+    state.thinkingCb = cb;
+    const lang = state.config.ui_lang === 'en' ? 'en' : 'vi';
+    $('#thinkingTitle').textContent = title || t('thinkingLevel');
+    const current = state.config.reasoning_effort || 'medium';
+    const body = $('#thinkingBody');
+    body.innerHTML = THINKING_LEVELS.map((level) => `
+      <button class="think-option ${level === current ? 'active' : ''}" data-level="${level}">
+        <span><span class="t-name">${level.toUpperCase()}</span><br><span class="t-desc">${esc(THINKING_DESC[level][lang])}</span></span>
+        ${level === current ? icon('check') : ''}
+      </button>`).join('');
+    body.querySelectorAll('.think-option').forEach((btn) => btn.addEventListener('click', () => {
+      const level = btn.dataset.level;
+      const callback = state.thinkingCb;
+      state.thinkingCb = null;
+      $('#thinkingModal').classList.add('hidden');
+      if (callback) callback(level);
+    }));
+    openModal('thinkingModal');
+  }
+
+  async function setThinking(effort) {
+    try {
+      const res = await api('/api/thinking', { method: 'POST', body: JSON.stringify({ effort }) });
+      state.config.reasoning_effort = res.reasoning_effort || effort;
+      toast('Thinking: ' + (res.reasoning_effort || effort));
+    } catch (err) { toast('Error: ' + err.message); }
   }
 
   /* --------------------------------------------------------- connect modal */
@@ -822,18 +1471,21 @@
   async function openConnect() {
     stopConnectPoll();
     openModal('connectModal');
-    const body = $('#connectBody');
-    body.innerHTML = '<div class="empty-note">Đang tải…</div>';
-    try {
-      const res = await api('/api/connect/providers');
-      renderConnect(res.providers || []);
-    } catch (err) {
-      body.innerHTML = `<div class="empty-note">${esc(err.message)}</div>`;
-    }
+    await renderConnect($('#connectBody'));
   }
 
-  function renderConnect(providers) {
-    const body = $('#connectBody');
+  async function renderConnect(target, providers) {
+    const body = target || $('#connectBody');
+    if (!providers) {
+      body.innerHTML = '<div class="empty-note">Đang tải…</div>';
+      try {
+        const res = await api('/api/connect/providers');
+        providers = res.providers || [];
+      } catch (err) {
+        body.innerHTML = `<div class="empty-note">${esc(err.message)}</div>`;
+        return;
+      }
+    }
     body.innerHTML = providers.map((p) => `
       <div class="provider-card" data-id="${esc(p.id)}">
         <div class="provider-head">
@@ -843,6 +1495,7 @@
           </div>
           <div class="provider-actions">
             ${p.auth === 'device' ? '<button class="primary-btn" data-act="device">Đăng nhập</button>' : '<button class="ghost-btn" data-act="keyform">Nhập API key</button>'}
+            ${(p.methods || []).includes('pkce') ? '<button class="primary-btn" data-act="pkce">Đăng nhập bằng trình duyệt</button>' : ''}
             ${p.connected ? '<button class="ghost-btn" data-act="disconnect">Ngắt</button>' : ''}
           </div>
         </div>
@@ -852,13 +1505,13 @@
       const id = card.dataset.id;
       const extra = card.querySelector('.provider-extra');
       card.querySelector('[data-act="device"]')?.addEventListener('click', () => startDevice(id, extra));
+      card.querySelector('[data-act="pkce"]')?.addEventListener('click', () => startPkce(id, extra));
       card.querySelector('[data-act="keyform"]')?.addEventListener('click', () => showKeyForm(id, extra));
       card.querySelector('[data-act="disconnect"]')?.addEventListener('click', async () => {
         try {
           await api('/api/connect/disconnect', { method: 'POST', body: JSON.stringify({ provider: id }) });
-          await afterConnect();
           toast('Đã ngắt kết nối');
-          openConnect();
+          await finishConnectView();
         } catch (err) { toast('Lỗi: ' + err.message); }
       });
     });
@@ -888,15 +1541,71 @@
         try { res = await api('/api/connect/status?provider=' + encodeURIComponent(id)); } catch (_) { return; }
         if (res.status === 'ok') {
           stopConnectPoll();
-          try { await afterConnect(); } catch (_) { /* ignore */ }
-          toast('Đã kết nối. Model: ' + (state.config.model || '(chưa chọn)'));
-          openConnect();
+          await finishConnectView();
         } else if (res.status === 'error' || res.status === 'expired') {
           stopConnectPoll();
           const st = extra.querySelector('[data-role="device-status"]');
           if (st) { st.textContent = 'Lỗi: ' + (res.error || res.status); st.classList.add('row-error'); }
         }
       }, 3000);
+    } catch (err) {
+      extra.innerHTML = `<div class="row-error">${esc(err.message)}</div>`;
+    }
+  }
+
+  async function finishConnectView() {
+    try { await afterConnect(); } catch (_) { /* ignore */ }
+    toast('Đã kết nối. Model: ' + (state.config.model || '(chưa chọn)'));
+    if (!$('#settingsModal').classList.contains('hidden')) {
+      await renderConnect($('#settingsConnectBody'));
+    } else {
+      await renderConnect($('#connectBody'));
+    }
+  }
+
+  function startConnectPoll(id, extra) {
+    stopConnectPoll();
+    connectState.pollTimer = setInterval(async () => {
+      let res;
+      try { res = await api('/api/connect/status?provider=' + encodeURIComponent(id)); } catch (_) { return; }
+      if (res.status === 'ok') {
+        stopConnectPoll();
+        await finishConnectView();
+      } else if (res.status === 'error' || res.status === 'expired') {
+        stopConnectPoll();
+        const st = extra.querySelector('[data-role="device-status"]');
+        if (st) { st.textContent = 'Lỗi: ' + (res.error || res.status); st.classList.add('row-error'); }
+      }
+    }, 2500);
+  }
+
+  async function startPkce(id, extra) {
+    stopConnectPoll();
+    extra.classList.remove('hidden');
+    extra.innerHTML = '<div class="row-meta">Đang tạo liên kết đăng nhập…</div>';
+    try {
+      const flow = await api('/api/connect/pkce', { method: 'POST', body: JSON.stringify({ provider: id }) });
+      extra.innerHTML = `
+        <div class="device-box">
+          <div class="row-meta">1. Mở liên kết này, đăng nhập ChatGPT và bấm Allow (cho phép):</div>
+          <div><a href="${esc(flow.url)}" target="_blank" rel="noreferrer" class="primary-btn" style="display:inline-block;text-decoration:none;margin:4px 0">Mở trang đăng nhập OpenAI</a></div>
+          <div class="row-meta">2. Sau khi đăng nhập, trình duyệt về <code>localhost:1455</code> và tự hoàn tất. Nếu trang lỗi hoặc không tự chuyển, hãy dán URL trên thanh địa chỉ vào đây:</div>
+          <div class="input-row"><input class="pkce-input" placeholder="http://localhost:1455/auth/callback?code=... hoặc mã code"><button class="primary-btn" data-act="sendcode">Gửi</button></div>
+          <div class="row-meta" data-role="device-status">Đang chờ bạn đăng nhập…</div>
+        </div>`;
+      const input = extra.querySelector('.pkce-input');
+      const status = extra.querySelector('[data-role="device-status"]');
+      extra.querySelector('[data-act="sendcode"]').addEventListener('click', async () => {
+        const value = input.value.trim();
+        if (!value) { status.textContent = 'Hãy dán URL callback hoặc mã code.'; return; }
+        status.textContent = 'Đang đổi mã lấy token…';
+        try {
+          await api('/api/connect/code', { method: 'POST', body: JSON.stringify({ provider: id, input: value }) });
+          stopConnectPoll();
+          await finishConnectView();
+        } catch (err) { status.textContent = 'Lỗi: ' + err.message; status.classList.add('row-error'); }
+      });
+      startConnectPoll(id, extra);
     } catch (err) {
       extra.innerHTML = `<div class="row-error">${esc(err.message)}</div>`;
     }
@@ -914,10 +1623,8 @@
       if (!key) { status.textContent = 'Hãy nhập API key.'; return; }
       status.textContent = 'Đang kiểm tra kết nối…';
       try {
-        const res = await api('/api/connect/apikey', { method: 'POST', body: JSON.stringify({ provider: id, api_key: key }) });
-        await afterConnect();
-        toast('Đã kết nối. Model: ' + ((res.config && res.config.model) || '(chưa chọn)'));
-        openConnect();
+        await api('/api/connect/apikey', { method: 'POST', body: JSON.stringify({ provider: id, api_key: key }) });
+        await finishConnectView();
       } catch (err) { status.textContent = 'Lỗi: ' + err.message; }
     });
     input.focus();
@@ -947,6 +1654,7 @@
             <div class="row-meta">${esc(s.description || '')}</div>
             <div class="row-meta">/${esc(s.id)}</div></div>`).join('')
           : '<div class="empty-note">Chưa có skill. Tạo skills/&lt;name&gt;/SKILL.md.</div>';
+        body.insertAdjacentHTML('afterbegin', '<div class="btn-row" style="margin-bottom:10px"><button class="primary-btn" data-manage="addons">Thêm / sửa skill &amp; MCP trong Cài đặt</button></div>');
       } else if (tab === 'plugins') {
         const res = await api('/api/plugins');
         body.innerHTML = res.plugins.length ? res.plugins.map((p) =>
@@ -962,7 +1670,12 @@
             <span class="pill">${esc(s.mode)}</span></div>
             <div class="row-meta">${(s.tools || []).length} tools${s.error ? ' · lỗi: ' + esc(s.error) : ''}</div></div>`).join('')
           : '<div class="empty-note">Chưa có MCP server. Cấu hình trong mcp.json.</div>';
+        body.insertAdjacentHTML('afterbegin', '<div class="btn-row" style="margin-bottom:10px"><button class="primary-btn" data-manage="addons">Thêm / sửa skill &amp; MCP trong Cài đặt</button></div>');
       }
+      body.querySelectorAll('[data-manage="addons"]').forEach((btn) => btn.addEventListener('click', async () => {
+        state.settingsTab = 'addons';
+        await openSettings();
+      }));
     } catch (err) { body.innerHTML = `<div class="empty-note">${esc(err.message)}</div>`; }
   }
 
@@ -974,17 +1687,119 @@
   }
   function closeModals() {
     stopConnectPoll();
-    ['settingsModal', 'toolsModal', 'connectModal'].forEach((id) => $('#' + id).classList.add('hidden'));
+    ['settingsModal', 'toolsModal', 'connectModal', 'modelPickerModal', 'thinkingModal', 'statsModal']
+      .forEach((id) => $('#' + id)?.classList.add('hidden'));
     $('#backdrop').classList.add('hidden');
     $('#activityDrawer').classList.add('hidden');
-    $('#modelMenu').classList.add('hidden');
     $('#fileMenu').classList.add('hidden');
   }
 
   /* ---------------------------------------------------------------- events */
+  function bindSettings() {
+    $$('#settingsNav button').forEach((btn) => btn.addEventListener('click', () => switchSettingsTab(btn.dataset.stab)));
+    $('#cfgEndpoint').addEventListener('change', async (e) => {
+      if (!e.target.value) return;
+      try {
+        const res = await api('/api/endpoints/select', { method: 'POST', body: JSON.stringify({ id: e.target.value }) });
+        state.config = res.config || state.config;
+        $('#modelLabel').textContent = state.config.model || t('chooseModel');
+        $('#cfgModel').value = state.config.model || '';
+        $('#cfgModelCurrent').textContent = state.config.model || '—';
+        $('#cfgModelSearch').value = '';
+        await loadSettingsModels();
+      } catch (err) { toast('Error: ' + err.message); }
+    });
+    $('#cfgModelSearch').addEventListener('input', renderSettingsModelResults);
+    $('#cfgLoadModels').addEventListener('click', loadSettingsModels);
+    $('#saveConfigBtn').addEventListener('click', saveSettings);
+    $('#testBtn').addEventListener('click', async () => {
+      const status = $('#connStatus');
+      status.textContent = 'Đang kiểm tra…';
+      try {
+        const res = await api('/api/test', { method: 'POST', body: JSON.stringify({ config: {
+          base_url: state.config.base_url || '', api_key: state.config.api_key || '',
+          model: $('#cfgModel').value.trim() || state.config.model || '', provider: state.config.provider || 'custom',
+        } }) });
+        status.textContent = 'Kết nối OK: ' + (res.reply || '(empty)');
+      } catch (err) { status.textContent = 'Lỗi: ' + err.message; }
+    });
+    $('#cfgTheme').addEventListener('change', (e) => applyTheme(e.target.value));
+    $('#cfgUiLang').addEventListener('change', (e) => { state.config.ui_lang = e.target.value; applyI18n(); });
+    $('#cfgBackground').addEventListener('change', (e) => { state.config.background = e.target.value; applyBackground(e.target.value); });
+    $('#bgUploadBtn').addEventListener('click', () => $('#bgFileInput').click());
+    $('#bgFileInput').addEventListener('change', (e) => { uploadBackground(e.target.files[0]); e.target.value = ''; });
+
+    $('#epSaveBtn').addEventListener('click', saveEndpointForm);
+    $('#epResetBtn').addEventListener('click', () => {
+      ['epName', 'epBase', 'epKey', 'epModel'].forEach((id) => { $('#' + id).value = ''; });
+      $('#epProvider').value = 'custom';
+      delete $('#epSaveBtn').dataset.editing;
+      $('#epKey').placeholder = 'sk-...';
+      $('#epStatus').textContent = '';
+    });
+    $('#epProvider').addEventListener('change', (e) => {
+      const defaults = { openai: 'https://api.openai.com/v1', gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', 'openai-codex': 'https://chatgpt.com/backend-api/codex', 'github-copilot': 'https://api.githubcopilot.com' };
+      if (defaults[e.target.value] && !$('#epBase').value.trim()) $('#epBase').value = defaults[e.target.value];
+    });
+
+    $('#ruleScope').addEventListener('change', (e) => {
+      const ws = e.target.value === 'workspace';
+      $('#ruleName').disabled = ws;
+      if (ws) $('#ruleName').value = 'AGENTS.md';
+    });
+    $('#ruleSaveBtn').addEventListener('click', saveRuleForm);
+    $('#ruleNewBtn').addEventListener('click', () => {
+      $('#ruleScope').value = 'rules'; $('#ruleName').disabled = false; $('#ruleName').value = ''; $('#ruleContent').value = '';
+    });
+
+    $('#skillSaveBtn').addEventListener('click', async () => {
+      try {
+        await api('/api/skills', { method: 'POST', body: JSON.stringify({
+          name: $('#skillName').value.trim(), description: $('#skillDesc').value.trim(), content: $('#skillContent').value,
+        }) });
+        toast('Skill saved');
+        await afterConnect();
+        refreshAddons();
+      } catch (err) { toast('Error: ' + err.message, 5000); }
+    });
+    $('#skillResetBtn').addEventListener('click', () => {
+      ['skillName', 'skillDesc', 'skillContent'].forEach((id) => { $('#' + id).value = ''; });
+    });
+    $('#mcpSaveBtn').addEventListener('click', async () => {
+      try {
+        await api('/api/mcp', { method: 'POST', body: JSON.stringify({
+          name: $('#mcpName').value.trim(), url: $('#mcpUrl').value.trim(),
+          command: $('#mcpCommand').value.trim(), args: $('#mcpArgs').value.trim(),
+        }) });
+        toast('MCP server saved');
+        await afterConnect();
+        refreshAddons();
+      } catch (err) { toast('Error: ' + err.message, 5000); }
+    });
+
+    $('#exportAllBtn').addEventListener('click', () => downloadExport(''));
+    $('#exportCurrentBtn').addEventListener('click', () => {
+      if (!state.session) { toast('No chat selected'); return; }
+      downloadExport(state.session.id);
+    });
+    $('#importBtn').addEventListener('click', () => $('#importFileInput').click());
+    $('#importFileInput').addEventListener('change', (e) => { importHistoryFile(e.target.files[0]); e.target.value = ''; });
+  }
+
   function bind() {
+    bindSettings();
     $('#newChatBtn').addEventListener('click', () => newChat(true));
     $('#searchInput').addEventListener('input', renderSessionList);
+    $('#jumpLatest').addEventListener('click', jumpToLatest);
+    $('#scroll').addEventListener('scroll', updateJumpButton);
+    $('#statsBtn').addEventListener('click', openStats);
+    $$('#statsTabs button').forEach((btn) => btn.addEventListener('click', () => {
+      state.statsMode = btn.dataset.mode;
+      $$('#statsTabs button').forEach((b) => b.classList.toggle('active', b === btn));
+      if (state.statsData) renderStatsBody(state.statsData, state.statsMode);
+      else openStats();
+    }));
+    $('#modelSearch').addEventListener('input', (e) => renderModelPicker(e.target.value));
     $('#sendBtn').addEventListener('click', () => {
       // Same button: send when idle, stop the running agent when busy.
       if (state.busy) stopAgent();
@@ -1013,7 +1828,6 @@
 
     $('#attachBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      $('#modelMenu').classList.add('hidden');
       $('#fileMenu').classList.toggle('hidden');
     });
     // Both menu items reuse the same file input: that path is known to work on
@@ -1034,14 +1848,18 @@
     $('#lightbox').addEventListener('click', (e) => { if (e.target.id === 'lightbox') closeLightbox(); });
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#fileMenu') && !e.target.closest('#attachBtn')) $('#fileMenu').classList.add('hidden');
-      if (!e.target.closest('#modelMenu') && !e.target.closest('#modelBtn')) $('#modelMenu').classList.add('hidden');
+      // Mobile hamburger sidebar: tapping outside closes it.
+      if (window.innerWidth <= 720 && !$('#app').classList.contains('sidebar-closed')
+          && !e.target.closest('#sidebar') && !e.target.closest('#openSidebar')) {
+        $('#app').classList.add('sidebar-closed');
+      }
     });
     // Esc interrupts the running agent, like the CLI shortcut.
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && state.busy) { stopAgent(); e.preventDefault(); }
     });
 
-    $('#modelBtn').addEventListener('click', openModelMenu);
+    $('#modelBtn').addEventListener('click', openModelPicker);
     $('#settingsBtn').addEventListener('click', openSettings);
     $('#sideSettingsBtn').addEventListener('click', openSettings);
     $('#toolsBtn').addEventListener('click', openTools);
@@ -1056,35 +1874,6 @@
       applyTheme(theme);
       state.config.theme = theme;
       try { await api('/api/config', { method: 'POST', body: JSON.stringify({ config: { theme } }) }); } catch (_) {}
-    });
-    $('#toggleKey').addEventListener('click', () => {
-      const el = $('#cfgKey');
-      el.type = el.type === 'password' ? 'text' : 'password';
-      $('#toggleKey').innerHTML = icon(el.type === 'password' ? 'eye' : 'eye-off');
-    });
-    $('#saveConfigBtn').addEventListener('click', saveSettings);
-    $('#testBtn').addEventListener('click', async () => {
-      const status = $('#connStatus');
-      status.textContent = 'Đang kiểm tra…';
-      try {
-        const res = await api('/api/test', {
-          method: 'POST',
-          body: JSON.stringify({ config: {
-            base_url: $('#cfgBase').value.trim(), api_key: $('#cfgKey').value.trim(), model: $('#cfgModel').value.trim(),
-          } }),
-        });
-        status.textContent = 'Kết nối OK: ' + (res.reply || '(empty)');
-      } catch (err) { status.textContent = 'Lỗi: ' + err.message; }
-    });
-    $('#loadModelsBtn').addEventListener('click', async () => {
-      try {
-        await api('/api/config', { method: 'POST', body: JSON.stringify({ config: {
-          base_url: $('#cfgBase').value.trim(), api_key: $('#cfgKey').value.trim(),
-        } }) });
-        const data = await api('/api/models');
-        $('#modelList').innerHTML = (data.models || []).map((m) => `<option value="${esc(m)}"></option>`).join('');
-        toast(`Đã tải ${data.models.length} model`);
-      } catch (err) { toast('Lỗi: ' + err.message); }
     });
     $('#reloadBtn').addEventListener('click', async () => {
       await api('/api/reload', { method: 'POST', body: '{}' });
@@ -1118,6 +1907,7 @@
   async function init() {
     bind();
     await loadConfig();
+    await loadLanguages();
     state.commands = (await api('/api/commands')).commands || [];
     await loadSessions();
     if (state.sessions.length) await loadSession(state.sessions[0].id);

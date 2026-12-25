@@ -125,10 +125,52 @@ class SessionStore:
         if len(session["activity"]) > 500:
             session["activity"] = session["activity"][-500:]
 
-    def add_usage(self, session: Dict[str, Any], usage: Dict[str, int]) -> None:
+    def add_usage(self, session: Dict[str, Any], usage: Dict[str, Any]) -> None:
         totals = session.setdefault("totals", {})
         for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
             totals[key] = int(totals.get(key, 0)) + int(usage.get(key, 0) or 0)
+        cached = usage.get("cached_tokens")
+        if cached in (None, 0, "", "0"):
+            for details_key in ("prompt_tokens_details", "input_tokens_details"):
+                details = usage.get(details_key)
+                if isinstance(details, dict) and details.get("cached_tokens"):
+                    cached = details.get("cached_tokens")
+                    break
+        extra_keys = {
+            "cached_tokens": cached,
+            "cache_write_tokens": usage.get("cache_write_tokens"),
+        }
+        for key, value in extra_keys.items():
+            if value not in (None, ""):
+                try:
+                    amount = int(value)
+                except (TypeError, ValueError):
+                    continue
+                if amount:
+                    totals[key] = int(totals.get(key, 0)) + amount
+
+    def stats(self) -> Dict[str, Any]:
+        """Sum token usage over every stored session (main and subagent)."""
+        keys = ("prompt_tokens", "completion_tokens", "total_tokens",
+                "cached_tokens", "cache_write_tokens")
+        sums = {key: 0 for key in keys}
+        sessions = 0
+        messages = 0
+        for path in self.root.glob("*.json"):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                continue
+            if not isinstance(data, dict) or "id" not in data:
+                continue
+            sessions += 1
+            messages += len(data.get("messages") or [])
+            totals = data.get("totals") or {}
+            for key in keys:
+                sums[key] += int(totals.get(key, 0) or 0)
+        sums["sessions"] = sessions
+        sums["messages"] = messages
+        return sums
 
     # ------------------------------------------------------- OpenAI conversion
     def to_openai_messages(self, session: Dict[str, Any]) -> List[Dict[str, Any]]:

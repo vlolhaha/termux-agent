@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi" data-theme="dark">
+<html lang="vi" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#171717">
+<meta name="theme-color" content="#ffffff">
 <title>Termux Agent</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
@@ -38,26 +38,30 @@
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 16v3h14v-3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3.5 3.5L16 12l4 4"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 4h4v3a2 2 0 1 0 2 2h3v4h-3a2 2 0 1 0-2 2v3h-4v-3a2 2 0 1 0-2-2H5v-4h3a2 2 0 1 0 2-2V4Z"/></symbol>
 </svg>
 
 <div class="app" id="app">
   <aside class="sidebar" id="sidebar">
     <div class="side-head">
       <button class="icon-btn" id="closeSidebar" title="Hide sidebar"><svg><use href="#i-sidebar"/></svg></button>
-      <button class="new-chat" id="newChatBtn"><svg><use href="#i-plus"/></svg><span>New chat</span></button>
+      <button class="new-chat" id="newChatBtn"><svg><use href="#i-plus"/></svg><span data-i18n="newChat">New chat</span></button>
     </div>
     <label class="search-box">
       <svg><use href="#i-search"/></svg>
-      <input id="searchInput" placeholder="Search chats" autocomplete="off">
+      <input id="searchInput" placeholder="Search chats" data-i18n-ph="searchChats" autocomplete="off">
     </label>
-    <div class="side-label">Your chats</div>
+    <div class="side-label" data-i18n="yourChats">Your chats</div>
     <div class="chat-list" id="chatList"></div>
     <div class="side-foot">
-      <button class="side-item" id="toolsBtn"><svg><use href="#i-tools"/></svg><span>Tools &amp; skills</span></button>
-      <button class="side-item" id="sideSettingsBtn"><svg><use href="#i-gear"/></svg><span>Settings</span></button>
+      <button class="side-item" id="toolsBtn"><svg><use href="#i-tools"/></svg><span data-i18n="toolsSkills">Tools &amp; skills</span></button>
+      <button class="side-item" id="sideSettingsBtn"><svg><use href="#i-gear"/></svg><span data-i18n="settings">Settings</span></button>
     </div>
   </aside>
 
@@ -70,6 +74,7 @@
       </div>
       <div class="topbar-right">
         <button class="token-badge" id="tokenBadge" title="Token usage"><svg><use href="#i-bolt"/></svg><span id="tokenText">0 tokens</span></button>
+        <button class="icon-btn" id="statsBtn" title="Token stats"><svg><use href="#i-activity"/></svg></button>
         <button class="icon-btn" id="activityBtn" title="Activity"><svg><use href="#i-activity"/></svg></button>
         <button class="icon-btn" id="themeBtn" title="Toggle theme"><svg><use href="#i-moon"/></svg></button>
         <button class="icon-btn" id="settingsBtn" title="Settings"><svg><use href="#i-gear"/></svg></button>
@@ -80,16 +85,17 @@
       <div class="thread" id="thread">
         <div class="empty" id="emptyState">
           <div class="empty-mark"><svg><use href="#i-spark"/></svg></div>
-          <h1>What can I help with?</h1>
-          <p>Ask anything, run tools, load a skill or type <code>/</code> for commands.</p>
+          <h1 data-i18n="emptyTitle">What can I help with?</h1>
+          <p data-i18n="emptySub">Ask anything, run tools, load a skill or type <code>/</code> for commands.</p>
           <div class="suggestions" id="suggestions">
-            <button class="suggestion" data-text="Giải thích codebase này và liệt kê các tool có sẵn.">Explore this workspace</button>
-            <button class="suggestion" data-text="Viết một script Python gửi request tới API và in ra số token.">Write a Python script</button>
-            <button class="suggestion" data-text="Dùng /skill để xem các skill đang có.">List skills</button>
+            <button class="suggestion" data-text="Giải thích codebase này và liệt kê các tool có sẵn." data-i18n="sugExplore">Explore this workspace</button>
+            <button class="suggestion" data-text="Viết một script Python gửi request tới API và in ra số token." data-i18n="sugCode">Write a Python script</button>
+            <button class="suggestion" data-text="Dùng /skill để xem các skill đang có." data-i18n="sugSkills">List skills</button>
           </div>
         </div>
       </div>
     </div>
+    <button class="jump-latest hidden" id="jumpLatest" title="Jump to latest"><svg><use href="#i-arrow-down"/></svg><span data-i18n="jumpLatest">Latest</span></button>
 
     <div class="composer-area">
       <div class="composer-inner">
@@ -97,11 +103,14 @@
         <div class="composer" id="composer">
           <button class="composer-icon" id="attachBtn" title="Attach files"><svg><use href="#i-plus"/></svg></button>
           <button class="composer-icon image-btn" id="imageBtn" title="Upload image" aria-label="Upload image"><svg><use href="#i-image"/></svg></button>
-          <textarea id="prompt" rows="1" placeholder="Ask anything" autocomplete="off" spellcheck="false"></textarea>
+          <textarea id="prompt" rows="1" placeholder="Ask anything" data-i18n-ph="askPlaceholder" autocomplete="off" spellcheck="false"></textarea>
           <button class="composer-icon mic" id="micBtn" title="Voice input"><svg><use href="#i-mic"/></svg></button>
           <button class="send-btn" id="sendBtn" title="Send message" disabled><svg><use href="#i-send"/></svg></button>
         </div>
-        <div class="composer-hint">Agent có thể chạy tool · gõ <code>/</code> để xem lệnh · dữ liệu lưu tại <code>./session</code></div>
+        <div class="composer-hint">
+          <span id="contextInfo" class="context-info"></span>
+          <span data-i18n="composerHint">Agent can run tools · type <code>/</code> for commands · data saved in <code>./session</code></span>
+        </div>
       </div>
       <input type="file" id="fileInput" class="file-input" multiple>
     </div>
@@ -110,67 +119,278 @@
 
 <div class="slash hidden" id="slashMenu"></div>
 <div class="popover hidden" id="fileMenu">
-  <button id="uploadOption"><svg><use href="#i-upload"/></svg><span>Upload files</span></button>
-  <button id="imageOption"><svg><use href="#i-image"/></svg><span>Upload image</span></button>
-  <button id="modelOption"><svg><use href="#i-spark"/></svg><span>Choose model</span></button>
+  <button id="uploadOption"><svg><use href="#i-upload"/></svg><span data-i18n="uploadFiles">Upload files</span></button>
+  <button id="imageOption"><svg><use href="#i-image"/></svg><span data-i18n="uploadImage">Upload image</span></button>
+  <button id="modelOption"><svg><use href="#i-spark"/></svg><span data-i18n="chooseModel">Choose model</span></button>
 </div>
-<div class="popover hidden" id="modelMenu"></div>
 
 <div class="backdrop hidden" id="backdrop"></div>
 
-<section class="modal hidden" id="settingsModal">
+<section class="modal modal-wide hidden" id="settingsModal">
   <div class="modal-head">
-    <h2>Settings</h2>
+    <h2 data-i18n="settings">Settings</h2>
     <button class="icon-btn" data-close="settingsModal"><svg><use href="#i-close"/></svg></button>
   </div>
-  <div class="modal-body">
-    <div class="field"><label>OpenAI Base URL</label><input id="cfgBase" placeholder="https://api.openai.com/v1"></div>
-    <div class="field"><label>API Key</label><div class="input-row"><input id="cfgKey" type="password" placeholder="sk-..."><button class="icon-btn" id="toggleKey"><svg><use href="#i-eye"/></svg></button></div></div>
-    <div class="field two">
-      <div><label>Model name</label><input id="cfgModel" placeholder="gpt-4o-mini" list="modelList"><datalist id="modelList"></datalist></div>
-      <div><label>Display name</label><input id="cfgModelName" placeholder="Assistant"></div>
+  <div class="settings-layout">
+    <nav class="settings-nav" id="settingsNav">
+      <button data-stab="general" class="active" data-i18n="tabGeneral">General</button>
+      <button data-stab="providers" data-i18n="tabProviders">Providers</button>
+      <button data-stab="endpoints" data-i18n="tabEndpoints">Endpoints</button>
+      <button data-stab="rules" data-i18n="tabRules">Rules (AGENTS.md)</button>
+      <button data-stab="addons" data-i18n="tabAddons">Skills &amp; MCP</button>
+      <button data-stab="history" data-i18n="tabHistory">Chat history</button>
+      <button data-stab="stats" data-i18n="tabStats">Token stats</button>
+    </nav>
+    <div class="settings-content">
+      <div class="settings-pane" data-pane="general">
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secModel">Model &amp; connection</div>
+          <div class="field">
+            <label data-i18n="activeEndpoint">Active endpoint</label>
+            <select id="cfgEndpoint"></select>
+          </div>
+          <div class="field">
+            <label data-i18n="modelSearchLabel">Model (search and pick from the API list)</label>
+            <div class="model-select-box">
+              <div class="input-row">
+                <input id="cfgModelSearch" placeholder="Search models…" data-i18n-ph="searchModels" autocomplete="off">
+                <button class="ghost-btn" id="cfgLoadModels" type="button" data-i18n="reload">Reload</button>
+              </div>
+              <div id="cfgModelResults" class="model-results"></div>
+              <div class="row-meta"><span data-i18n="currentModel">Current:</span> <b id="cfgModelCurrent">—</b></div>
+            </div>
+            <input id="cfgModel" type="hidden">
+          </div>
+          <div class="field three">
+            <div><label data-i18n="displayName">Display name</label><input id="cfgModelName" placeholder="Assistant"></div>
+            <div><label data-i18n="temperature">Temperature</label><input id="cfgTemp" type="number" step="0.1" min="0" max="2"></div>
+            <div><label data-i18n="maxTokens">Max tokens</label><input id="cfgMaxTokens" type="number" min="256"></div>
+          </div>
+          <div class="field two">
+            <div><label data-i18n="thinkingLevel">Thinking level</label>
+              <select id="cfgEffort">
+                <option value="minimal">Minimal</option><option value="low">Low</option>
+                <option value="medium">Medium</option><option value="high">High</option>
+                <option value="xhigh">XHigh</option>
+              </select>
+            </div>
+            <div><label data-i18n="workspace">Workspace directory</label><input id="cfgCwd" placeholder="/app/termux-agent"></div>
+          </div>
+          <div class="conn-row"><span id="connStatus" class="row-meta">—</span><button class="ghost-btn" id="testBtn" type="button" data-i18n="testConnection">Test connection</button></div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secLanguage">Language</div>
+          <div class="field two">
+            <div><label data-i18n="uiLang">Interface language</label>
+              <select id="cfgUiLang"><option value="vi">Tiếng Việt</option><option value="en">English</option></select>
+            </div>
+            <div><label data-i18n="replyLang">Model reply language</label>
+              <input id="cfgReplyLang" list="replyLangList" placeholder="auto" autocomplete="off">
+              <datalist id="replyLangList"></datalist>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secAppearance">Appearance</div>
+          <div class="field two">
+            <div><label data-i18n="theme">Theme</label><select id="cfgTheme"><option value="light">Light</option><option value="dark">Dark</option></select></div>
+            <div><label data-i18n="chatBackground">Chat background</label>
+              <div class="input-row">
+                <select id="cfgBackground"><option value="">None</option></select>
+                <button class="ghost-btn" id="bgUploadBtn" type="button" data-i18n="uploadImage">Upload image</button>
+              </div>
+              <input type="file" id="bgFileInput" accept="image/*" class="file-input">
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secPrompt">Extra system prompt</div>
+          <div class="field"><textarea id="cfgExtra" rows="3" placeholder="Additional instructions..." data-i18n-ph="extraPromptPh"></textarea></div>
+        </div>
+      </div>
+
+      <div class="settings-pane hidden" data-pane="providers">
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secProviders">Connect a provider</div>
+          <div id="settingsConnectBody" class="connect-list"></div>
+        </div>
+      </div>
+
+      <div class="settings-pane hidden" data-pane="endpoints">
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secAddEndpoint">Add / edit endpoint</div>
+          <div class="field two">
+            <div><label data-i18n="epName">Name</label><input id="epName" placeholder="My provider"></div>
+            <div><label data-i18n="epType">Type</label>
+              <select id="epProvider">
+                <option value="custom">OpenAI-compatible</option>
+                <option value="openai">OpenAI API</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai-codex">OpenAI ChatGPT (Codex)</option>
+                <option value="github-copilot">GitHub Copilot</option>
+              </select>
+            </div>
+          </div>
+          <div class="field"><label>Base URL</label><input id="epBase" placeholder="https://api.openai.com/v1"></div>
+          <div class="field"><label>API key</label><input id="epKey" type="password" placeholder="sk-..."></div>
+          <div class="field"><label data-i18n="epModel">Default model</label><input id="epModel" placeholder="gpt-4o-mini"></div>
+          <div class="connect-actions">
+            <button class="primary-btn" id="epSaveBtn" type="button" data-i18n="saveEndpoint">Save endpoint</button>
+            <button class="ghost-btn" id="epResetBtn" type="button" data-i18n="newEndpoint">New endpoint</button>
+            <span class="row-meta" id="epStatus"></span>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secEndpointList">Saved endpoints (all are usable)</div>
+          <div id="epList" class="connect-list"></div>
+        </div>
+      </div>
+
+      <div class="settings-pane hidden" data-pane="rules">
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secRules">Rules / AGENTS.md</div>
+          <div class="field two">
+            <div><label data-i18n="ruleScope">Scope</label>
+              <select id="ruleScope"><option value="rules">Rules folder (rules/*.md)</option><option value="workspace">Workspace AGENTS.md</option></select>
+            </div>
+            <div><label data-i18n="ruleName">File name</label><input id="ruleName" placeholder="AGENTS.md"></div>
+          </div>
+          <div class="field"><label data-i18n="ruleContent">Content</label><textarea id="ruleContent" rows="8" placeholder="# Rules..."></textarea></div>
+          <div class="connect-actions">
+            <button class="primary-btn" id="ruleSaveBtn" type="button" data-i18n="saveRule">Save rule</button>
+            <button class="ghost-btn" id="ruleNewBtn" type="button" data-i18n="newRule">New rule</button>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secRuleList">Rule files</div>
+          <div id="ruleList" class="connect-list"></div>
+        </div>
+      </div>
+
+      <div class="settings-pane hidden" data-pane="addons">
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secSkillsAdd">Add / edit skill (SKILL.md)</div>
+          <div class="field two">
+            <div><label data-i18n="skillName">Skill name</label><input id="skillName" placeholder="my-skill"></div>
+            <div><label data-i18n="skillDesc">Description</label><input id="skillDesc" placeholder="When to use this skill"></div>
+          </div>
+          <div class="field"><label data-i18n="skillContent">Instructions (Markdown)</label><textarea id="skillContent" rows="6" placeholder="# Skill instructions..."></textarea></div>
+          <div class="connect-actions">
+            <button class="primary-btn" id="skillSaveBtn" type="button" data-i18n="saveSkill">Save skill</button>
+            <button class="ghost-btn" id="skillResetBtn" type="button" data-i18n="newSkill">New skill</button>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div id="settingsSkillsList" class="connect-list"></div>
+        </div>
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secMcpAdd">Add MCP server</div>
+          <div class="field two">
+            <div><label data-i18n="mcpName">Server name</label><input id="mcpName" placeholder="filesystem"></div>
+            <div><label>URL (HTTP)</label><input id="mcpUrl" placeholder="https://example.com/mcp"></div>
+          </div>
+          <div class="field two">
+            <div><label>Command (stdio)</label><input id="mcpCommand" placeholder="npx"></div>
+            <div><label>Args</label><input id="mcpArgs" placeholder="-y @modelcontextprotocol/server-filesystem /tmp"></div>
+          </div>
+          <div class="connect-actions">
+            <button class="primary-btn" id="mcpSaveBtn" type="button" data-i18n="saveMcp">Save MCP server</button>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div id="settingsMcpList" class="connect-list"></div>
+        </div>
+      </div>
+
+      <div class="settings-pane hidden" data-pane="history">
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secHistory">Export / import chat history</div>
+          <div class="row-meta" data-i18n="historyHint">Export saves every chat as a JSON file. Import adds chats from an exported file.</div>
+          <div class="connect-actions">
+            <button class="primary-btn" id="exportAllBtn" type="button"><svg><use href="#i-download"/></svg><span data-i18n="exportAll">Export all chats</span></button>
+            <button class="ghost-btn" id="exportCurrentBtn" type="button"><svg><use href="#i-download"/></svg><span data-i18n="exportCurrent">Export current chat</span></button>
+            <button class="ghost-btn" id="importBtn" type="button"><svg><use href="#i-upload"/></svg><span data-i18n="importChats">Import chats</span></button>
+            <input type="file" id="importFileInput" accept="application/json,.json" class="file-input">
+            <span class="row-meta" id="historyStatus"></span>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="section-title" data-i18n="secAboutData">Data</div>
+          <div class="row-meta" data-i18n="dataHint">Chats are saved in <code>./session</code>. Uploaded files are in <code>./upload</code>. Background images are in <code>./background</code>.</div>
+        </div>
+      </div>
+
+      <div class="settings-pane hidden" data-pane="stats">
+        <div id="settingsStats"></div>
+      </div>
     </div>
-    <div class="field three">
-      <div><label>Temperature</label><input id="cfgTemp" type="number" step="0.1" min="0" max="2"></div>
-      <div><label>Max tokens</label><input id="cfgMaxTokens" type="number" min="256"></div>
-    </div>
-    <div class="field"><label>Workspace directory</label><input id="cfgCwd" placeholder="/app/termux-agent"></div>
-    <div class="field"><label>Extra system prompt</label><textarea id="cfgExtra" rows="3" placeholder="Additional instructions..."></textarea></div>
-    <div class="field"><label>Theme</label><select id="cfgTheme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
-    <div class="conn-row"><span id="connStatus">Chưa kiểm tra kết nối.</span><button class="ghost-btn" id="testBtn">Test connection</button></div>
   </div>
   <div class="modal-foot">
-    <button class="ghost-btn" id="loadModelsBtn">Load models</button>
-    <button class="primary-btn" id="saveConfigBtn">Save settings</button>
+    <button class="primary-btn" id="saveConfigBtn" data-i18n="saveSettings">Save settings</button>
   </div>
 </section>
 
 <section class="modal hidden" id="connectModal">
   <div class="modal-head">
-    <h2>Connect a provider</h2>
+    <h2 data-i18n="connectProvider">Connect a provider</h2>
     <button class="icon-btn" data-close="connectModal"><svg><use href="#i-close"/></svg></button>
   </div>
   <div class="modal-body" id="connectBody"></div>
-  <div class="modal-foot"><span class="row-meta">Đăng nhập xong, model mặc định sẽ được chọn tự động. Đổi model bằng <code>/model</code>.</span></div>
+  <div class="modal-foot"><span class="row-meta" data-i18n="connectHint">After login, the default model is selected automatically. Change the model with <code>/models</code>.</span></div>
+</section>
+
+<section class="modal modal-wide hidden" id="modelPickerModal">
+  <div class="modal-head">
+    <h2 data-i18n="chooseModel">Choose model</h2>
+    <button class="icon-btn" data-close="modelPickerModal"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="picker-search">
+    <svg><use href="#i-search"/></svg>
+    <input id="modelSearch" placeholder="Search models or providers…" data-i18n-ph="searchModels" autocomplete="off">
+  </div>
+  <div class="modal-body" id="modelPickerBody"></div>
+</section>
+
+<section class="modal hidden" id="thinkingModal">
+  <div class="modal-head">
+    <h2 id="thinkingTitle" data-i18n="thinkingLevel">Thinking level</h2>
+    <button class="icon-btn" data-close="thinkingModal"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="modal-body" id="thinkingBody"></div>
+</section>
+
+<section class="modal hidden" id="statsModal">
+  <div class="modal-head">
+    <h2 data-i18n="tabStats">Token stats</h2>
+    <button class="icon-btn" data-close="statsModal"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="tabs" id="statsTabs">
+    <button data-mode="all" class="active" data-i18n="statsAll">All chats</button>
+    <button data-mode="current" data-i18n="statsCurrent">Current chat</button>
+  </div>
+  <div class="modal-body" id="statsBody"></div>
 </section>
 
 <section class="modal hidden" id="toolsModal">
   <div class="modal-head">
-    <h2>Tools &amp; integrations</h2>
+    <h2 data-i18n="toolsTitle">Tools &amp; integrations</h2>
     <button class="icon-btn" data-close="toolsModal"><svg><use href="#i-close"/></svg></button>
   </div>
   <div class="tabs" id="toolTabs">
-    <button data-tab="tools" class="active">Tools</button>
-    <button data-tab="skills">Skills</button>
-    <button data-tab="plugins">Plugins</button>
-    <button data-tab="mcp">MCP</button>
+    <button data-tab="tools" class="active" data-i18n="tabTools">Tools</button>
+    <button data-tab="skills" data-i18n="tabSkills">Skills</button>
+    <button data-tab="plugins" data-i18n="tabPlugins">Plugins</button>
+    <button data-tab="mcp" data-i18n="tabMcp">MCP</button>
   </div>
   <div class="modal-body" id="toolsBody"></div>
-  <div class="modal-foot"><button class="ghost-btn" id="reloadBtn">Reload all</button></div>
+  <div class="modal-foot"><button class="ghost-btn" id="reloadBtn" data-i18n="reloadAll">Reload all</button></div>
 </section>
 
 <aside class="drawer hidden" id="activityDrawer">
-  <div class="drawer-head"><h2>Activity</h2><button class="icon-btn" data-close="activityDrawer"><svg><use href="#i-close"/></svg></button></div>
+  <div class="drawer-head"><h2 data-i18n="activity">Activity</h2><button class="icon-btn" data-close="activityDrawer"><svg><use href="#i-close"/></svg></button></div>
   <div class="drawer-body" id="activityBody"></div>
 </aside>
 
