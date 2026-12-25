@@ -6,7 +6,7 @@ dùng (tuỳ chọn) cho Code Mode `execute`.
 
 ```sh
 pkg install python nodejs
-cd termux-agent
+cd W-agent
 sh start.sh
 # mở http://127.0.0.1:8080 trên trình duyệt điện thoại
 ```
@@ -111,6 +111,20 @@ Nếu server có tool trùng tên `playwright_browser_*` hoặc `railway-machine
 `GET /api/sessions`, `POST /api/session/new`, `GET|DELETE /api/session/<id>`,
 `POST /api/chat` (SSE), `POST /api/upload`, `GET /api/tools`, `/api/skills`,
 `/api/plugins`, `/api/mcp`, `/api/commands`, `POST /api/reload`.
+
+## Tests
+
+Bộ test dùng Python standard library (`unittest`), không cần mạng hay API key
+(một mock OpenAI server chạy tại chỗ).
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+Bao phủ: `store.py`, `skills.py`, `agent.py` (ThinkRouter, vòng lặp tool,
+HTTP 400 legacy repair, lỗi HTTP, huỷ giữa chừng, subagent), toàn bộ tool trong
+`tools.py` (gồm Code Mode qua Node.js), MCP stdio (gồm `notifications/initialized`),
+và API HTTP của `server.py` (SSE chat, upload, stop, session, models, test).
 
 ## Lưu ý Termux
 

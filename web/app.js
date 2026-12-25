@@ -714,6 +714,12 @@
         toast(`Prompt ${fmtNum(t.prompt_tokens)} · Completion ${fmtNum(t.completion_tokens)} · Total ${fmtNum(t.total_tokens)}`);
         break;
       }
+      case '/todo': {
+        const activity = (state.session && state.session.activity) || [];
+        const last = [...activity].reverse().find((a) => a.type === 'todos');
+        toast(last ? last.text : 'Chưa có todo trong phiên này', 5000);
+        break;
+      }
       case '/help':
         input.value = 'Hãy liệt kê các tool bạn có, các lệnh "/" và cách dùng skill, MCP, plugin.';
         input.dispatchEvent(new Event('input'));

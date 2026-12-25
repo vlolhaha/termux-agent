@@ -67,7 +67,6 @@ class MCPClient:
             stderr=subprocess.PIPE,
             env=env,
             cwd=self.cfg.get("cwd") or None,
-            bufsize=1,
         )
         self._reader = threading.Thread(target=self._read_stdout, daemon=True)
         self._reader.start()
@@ -76,35 +75,52 @@ class MCPClient:
 
     def _read_stderr(self) -> None:
         assert self._proc and self._proc.stderr
-        for line in self._proc.stderr:
-            self._errbuf.append(line.decode("utf-8", "replace").rstrip())
-            if len(self._errbuf) > 100:
-                self._errbuf.pop(0)
+        try:
+            for line in self._proc.stderr:
+                self._errbuf.append(line.decode("utf-8", "replace").rstrip())
+                if len(self._errbuf) > 100:
+                    self._errbuf.pop(0)
+        except (OSError, ValueError):
+            pass
 
     def _read_stdout(self) -> None:
         assert self._proc and self._proc.stdout
-        for line in self._proc.stdout:
-            try:
-                msg = json.loads(line.decode("utf-8", "replace"))
-            except ValueError:
-                continue
-            mid = msg.get("id")
-            if mid is not None:
-                with self._lock:
-                    waiter = self._pending.pop(int(mid), None)
-                if waiter:
-                    waiter.put(msg)
+        try:
+            for line in self._proc.stdout:
+                try:
+                    msg = json.loads(line.decode("utf-8", "replace"))
+                except ValueError:
+                    continue
+                mid = msg.get("id")
+                if mid is not None:
+                    with self._lock:
+                        waiter = self._pending.pop(int(mid), None)
+                    if waiter:
+                        waiter.put(msg)
+        except (OSError, ValueError):
+            pass
 
     def stop(self) -> None:
         proc = self._proc
         self._proc = None
         if proc:
             try:
+                if proc.stdin:
+                    proc.stdin.close()
+            except Exception:
+                pass
+            try:
                 proc.terminate()
                 proc.wait(timeout=3)
             except Exception:
                 try:
                     proc.kill()
+                except Exception:
+                    pass
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                try:
+                    if stream:
+                        stream.close()
                 except Exception:
                     pass
 
@@ -166,14 +182,42 @@ class MCPClient:
             return {}
         return json.loads(raw or "{}")
 
+    def notify(self, method: str, params: Dict[str, Any], timeout: float = 5.0) -> None:
+        """Send a JSON-RPC notification (no id, no response expected)."""
+        payload = {"jsonrpc": "2.0", "method": method, "params": params}
+        if self.mode == "http":
+            headers = {
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+            }
+            headers.update({str(k): str(v) for k, v in (self.cfg.get("headers") or {}).items()})
+            req = urllib.request.Request(
+                str(self.cfg["url"]),
+                data=json.dumps(payload).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout):
+                    pass
+            except Exception:
+                pass
+            return
+        if not self._proc or self._proc.poll() is not None:
+            raise RuntimeError("mcp process is not running")
+        assert self._proc.stdin
+        self._proc.stdin.write(json.dumps(payload).encode("utf-8") + b"\n")
+        self._proc.stdin.flush()
+
     def initialize(self, timeout: float) -> None:
         self.call("initialize", {
             "protocolVersion": "2024-11-05",
             "capabilities": {},
             "clientInfo": {"name": "termux-agent", "version": "1.0"},
         }, timeout)
-        if self.mode == "stdio":
-            self.call("notifications/initialized", {}, min(timeout, 5.0))
+        # MCP servers do not answer notifications/initialized; waiting for a
+        # reply would time out on every startup.
+        self.notify("notifications/initialized", {}, timeout=min(timeout, 5.0))
 
     # ------------------------------------------------------------------- tools
     def call_tool(self, name: str, args: Dict[str, Any], timeout: float = 60.0) -> str:

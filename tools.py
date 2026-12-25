@@ -138,7 +138,7 @@ class ToolRegistry:
     def tool_shell(self, args: Dict[str, Any], emit: Callable) -> str:
         command = str(args.get("command") or "")
         workdir = args.get("workdir") or self.workspace
-        timeout = min(int(args.get("timeout") or 120), 600)
+        timeout = max(1, min(int(args.get("timeout") or 120), 600))
         cwd = str(self._resolve(workdir))
         Path(cwd).mkdir(parents=True, exist_ok=True)
         if args.get("background"):
@@ -212,7 +212,7 @@ class ToolRegistry:
             if level >= 2:
                 line = line.rstrip(" \t")
             for k, ch in enumerate(line):
-                out.append(TRANS.get(ch, ch) if level >= 1 else ch)
+                out.append(TRANS.get(ord(ch), ch) if level >= 1 else ch)
                 mapping.append(i + k)
             if j < len(text):
                 out.append("\n")
@@ -331,32 +331,54 @@ class ToolRegistry:
                         i += 1
                 search_from = 0
                 for context, ops in hunks:
-                    idx = -1
+                    # Build the old block (context + removed lines) and the new
+                    # block (context + added lines), then find where the old
+                    # block matches in the file. This refuses to apply a hunk
+                    # that does not match instead of deleting the wrong line.
+                    old_block: List[str] = []
+                    new_block: List[str] = []
+                    for op in ops:
+                        if op.startswith("-"):
+                            old_block.append(op[1:])
+                        elif op.startswith("+"):
+                            new_block.append(op[1:])
+                        else:
+                            line = op[1:] if op.startswith(" ") else op
+                            old_block.append(line)
+                            new_block.append(line)
+
+                    def _matches_at(start: int, block: List[str]) -> bool:
+                        if start < 0 or start + len(block) > len(file_lines):
+                            return False
+                        segment = file_lines[start:start + len(block)]
+                        if segment == block:
+                            return True
+                        return [s.rstrip() for s in segment] == [b.rstrip() for b in block]
+
+                    candidates: List[int] = []
                     if context:
                         for j in range(search_from, len(file_lines)):
                             if file_lines[j].strip() == context or context in file_lines[j]:
-                                idx = j
-                                break
-                    if idx < 0:
-                        removed = [op[1:] for op in ops if op.startswith("-")]
-                        if removed:
-                            for j in range(search_from, len(file_lines)):
-                                if file_lines[j:j + len(removed)] == removed:
-                                    idx = j
-                                    break
-                    if idx < 0:
+                                if old_block:
+                                    # Anchor may sit before the block or be the
+                                    # first line of the block itself.
+                                    candidates.extend([j + 1, j])
+                                else:
+                                    candidates.append(j + 1)
+                        if not candidates:
+                            return f"Patch context not found in {rel}: {context!r}"
+                    elif old_block:
+                        candidates.extend(range(search_from, len(file_lines) - len(old_block) + 1))
+                    else:
+                        candidates.append(search_from)
+
+                    start = next((c for c in candidates
+                                  if (not old_block and 0 <= c <= len(file_lines))
+                                  or (old_block and _matches_at(c, old_block))), -1)
+                    if start < 0:
                         return f"Patch context not found in {rel}: {context!r}"
-                    cursor = idx + 1 if context else idx
-                    for op in ops:
-                        if op.startswith("-"):
-                            if cursor < len(file_lines):
-                                file_lines.pop(cursor)
-                        elif op.startswith("+"):
-                            file_lines.insert(cursor, op[1:])
-                            cursor += 1
-                        else:
-                            cursor += 1
-                    search_from = max(0, cursor - 1)
+                    file_lines[start:start + len(old_block)] = new_block
+                    search_from = start + len(new_block)
                 path.write_text("\n".join(file_lines), encoding="utf-8")
                 if move_to:
                     dest = self._resolve(move_to)
@@ -373,13 +395,28 @@ class ToolRegistry:
     def tool_glob(self, args: Dict[str, Any], emit: Callable) -> str:
         pattern = str(args.get("pattern") or "")
         base = self._resolve(args.get("path") or ".")
-        limit = int(args.get("limit") or 100)
-        matches = globmod.glob(str(base / pattern), recursive=True)
-        if not args.get("hidden"):
-            matches = [m for m in matches if not any(
-                part.startswith(".") and part not in (".", "..")
-                for part in Path(m).relative_to(base).parts if part
-            )] if base.is_dir() else matches
+        limit = max(1, int(args.get("limit") or 100))
+        hidden = bool(args.get("hidden"))
+        try:
+            matches = globmod.glob(str(base / pattern), recursive=True, include_hidden=hidden)
+        except TypeError:  # Python < 3.11 has no include_hidden
+            matches = globmod.glob(str(base / pattern), recursive=True)
+            if hidden and base.is_dir():
+                for dirpath, dirnames, filenames in os.walk(base):
+                    for name in dirnames + filenames:
+                        full = os.path.join(dirpath, name)
+                        rel = os.path.relpath(full, base).replace(os.sep, "/")
+                        if fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(name, pattern):
+                            matches.append(full)
+        if not hidden and base.is_dir():
+            def _visible(match: str) -> bool:
+                try:
+                    parts = Path(match).relative_to(base).parts
+                except ValueError:
+                    parts = Path(match).parts
+                return not any(part.startswith(".") and part not in (".", "..") for part in parts)
+            matches = [m for m in matches if _visible(m)]
+        matches = list(dict.fromkeys(matches))
         matches = sorted(matches)[:limit]
         return "\n".join(matches) if matches else "No files matched"
 
@@ -400,10 +437,12 @@ class ToolRegistry:
         if rg:
             proc = subprocess.run([rg] + flags + [pattern, str(base)], capture_output=True,
                                   text=True, timeout=30, errors="replace")
+            if proc.returncode not in (0, 1) and (proc.stderr or "").strip():
+                return clip("grep error: " + proc.stderr.strip(), 4000)
             lines = (proc.stdout or "").splitlines()[:limit]
             return "\n".join(lines) if lines else "No matches found"
-        regex = re.compile(pattern if args.get("caseSensitive", True) else pattern,
-                           0 if args.get("caseSensitive", True) else re.I)
+        flags_re = 0 if args.get("caseSensitive", True) else re.I
+        regex = re.compile(pattern, flags_re)
         found: List[str] = []
         if base.is_file():
             files = [base]
@@ -612,6 +651,16 @@ class ToolRegistry:
                 proc.kill()
             except Exception:
                 pass
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                pass
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except Exception:
+                    pass
             try:
                 os.unlink(code_path)
             except OSError:

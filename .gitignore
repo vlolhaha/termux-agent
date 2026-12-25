@@ -1,5 +1,7 @@
 # --- Secrets & local state (NEVER commit) ---
 config.json
+.env
+.env.*
 session/
 uploads/
 

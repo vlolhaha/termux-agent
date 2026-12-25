@@ -43,9 +43,11 @@ class SkillManager:
             else:
                 meta = {}
                 body = raw
-            name = meta.get("name") or path.parent.name if path.name == "SKILL.md" else path.stem
-            name = name or path.stem
-            description = meta.get("description") or body.strip().splitlines()[0][:160] if body.strip() else ""
+            default_name = path.parent.name if path.name == "SKILL.md" else path.stem
+            name = meta.get("name") or default_name or path.stem
+            stripped = body.strip()
+            first_line = stripped.splitlines()[0][:160] if stripped else ""
+            description = meta.get("description") or first_line
             self.skills[name] = {
                 "id": name,
                 "name": name,

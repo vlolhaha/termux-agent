@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from agent import Agent
+from agent import Agent, normalize_base_url
 from mcp import MCPManager
 from plugins import PluginManager
 from skills import SkillManager
@@ -223,6 +223,7 @@ class Handler(BaseHTTPRequestHandler):
                 {"id": "/model", "label": "Change model", "description": "Chọn model nhanh"},
                 {"id": "/tools", "label": "Tools", "description": "Xem tool / skill / plugin / MCP"},
                 {"id": "/usage", "label": "Token usage", "description": "Hiện số token đã dùng"},
+                {"id": "/todo", "label": "Todo list", "description": "Xem danh sách todo của phiên"},
                 {"id": "/help", "label": "Help", "description": "Hướng dẫn dùng"},
             ]
             for skill in state.skills.list():
@@ -259,14 +260,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _proxy_models(self) -> None:
         cfg = self.state.config
-        base = str(cfg.get("base_url") or "").rstrip("/")
+        base = normalize_base_url(cfg.get("base_url"))
         if not base:
             return self._error("Chưa cấu hình base URL")
-        url = base.rstrip("/")
-        if not url.endswith("/v1"):
-            url += "/v1"
-        url += "/models"
-        headers = {"Accept": "application/json"}
+        url = base + "/models"
+        headers = {"Accept": "application/json", "User-Agent": "termux-agent/1.0"}
         if cfg.get("api_key"):
             headers["Authorization"] = "Bearer " + str(cfg["api_key"])
         try:
@@ -373,12 +371,12 @@ class Handler(BaseHTTPRequestHandler):
         cfg = dict(self.state.config)
         if body.get("config"):
             cfg.update(body["config"])
-        base = str(cfg.get("base_url") or "").rstrip("/")
-        if not base.endswith("/v1"):
-            base += "/v1"
+        base = normalize_base_url(cfg.get("base_url"))
+        if not base:
+            return self._error("Chưa cấu hình base URL")
         if not str(cfg.get("model") or ""):
             return self._error("Thiếu model name")
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "User-Agent": "termux-agent/1.0"}
         if cfg.get("api_key"):
             headers["Authorization"] = "Bearer " + str(cfg["api_key"])
         payload = {
@@ -424,17 +422,29 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
         try:
-            for event in self.state.agent.run(session, text, attachments, cancel=cancel):
-                if cancel.is_set():
-                    break
-                payload = json.dumps(event, ensure_ascii=False)
+            try:
+                for event in self.state.agent.run(session, text, attachments, cancel=cancel):
+                    if cancel.is_set():
+                        break
+                    payload = json.dumps(event, ensure_ascii=False)
+                    try:
+                        self.wfile.write(("event: " + str(event.get("type", "message")) + "\n" +
+                                          "data: " + payload + "\n\n").encode("utf-8"))
+                        self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError):
+                        cancel.set()
+                        break
+            except Exception as exc:
+                # Headers are already sent: report the failure inside the stream
+                # instead of writing a second JSON response.
+                traceback.print_exc()
                 try:
-                    self.wfile.write(("event: " + str(event.get("type", "message")) + "\n" +
-                                      "data: " + payload + "\n\n").encode("utf-8"))
+                    payload = json.dumps({"type": "error", "message": f"Server error: {exc}"},
+                                         ensure_ascii=False)
+                    self.wfile.write(("event: error\ndata: " + payload + "\n\n").encode("utf-8"))
                     self.wfile.flush()
-                except (BrokenPipeError, ConnectionResetError):
-                    cancel.set()
-                    break
+                except Exception:
+                    pass
         finally:
             self.state.end_cancel(sid, cancel)
 

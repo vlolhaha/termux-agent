@@ -26,8 +26,8 @@ Ollama local, hoặc gateway riêng của bạn.
 pkg update -y
 pkg install python nodejs -y
 cd ~
-git clone https://github.com/Quan3s/agent-W.git
-cd agent-W
+git clone https://github.com/vlolhaha/W-agent.git
+cd W-agent
 sh start.sh
 ```
 
@@ -95,6 +95,7 @@ Gõ `/` trong ô nhập để mở menu (dùng ↑/↓ và Enter):
 - `/model` — chọn model
 - `/tools` — xem tool/integration
 - `/usage` — hiện số token
+- `/todo` — xem danh sách todo của phiên
 - `/help` — chèn câu hỏi hướng dẫn
 - `/<tên-skill>` — chèn nhanh skill, ví dụ `/web-research`
 

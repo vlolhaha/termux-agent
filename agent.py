@@ -29,6 +29,18 @@ CLOSERS = ["</think>", "</thinking>", "</reasoning>", "</scratchpad>"]
 CLOSE_FOR = dict(zip(OPENERS, CLOSERS))
 
 
+def normalize_base_url(base: Any) -> str:
+    """Normalise an OpenAI-compatible base URL to end with /v1."""
+    value = str(base or "").strip().rstrip("/")
+    if not value:
+        return ""
+    if value.endswith("/chat/completions"):
+        value = value[:-len("/chat/completions")].rstrip("/")
+    if value.endswith("/v1"):
+        return value
+    return value + "/v1"
+
+
 def _partial_tail(text: str, tokens: List[str]) -> int:
     longest = 0
     for token in tokens:
@@ -111,14 +123,10 @@ class Agent:
 
     # --------------------------------------------------------------- settings
     def _base_url(self) -> str:
-        base = str(self.config.get("base_url") or "").strip().rstrip("/")
+        base = normalize_base_url(self.config.get("base_url"))
         if not base:
             raise RuntimeError("Chưa cấu hình OpenAI Base URL. Mở Settings và điền vào.")
-        if base.endswith("/chat/completions"):
-            base = base[:-len("/chat/completions")]
-        if base.endswith("/v1"):
-            return base
-        return base + "/v1"
+        return base
 
     def _headers(self) -> Dict[str, str]:
         headers = {
@@ -192,17 +200,22 @@ class Agent:
 
         Old transcripts can contain assistant tool-call turns without matching
         tool replies, legacy attachment shapes or non-string content. Some
-        OpenAI-compatible gateways reject those with HTTP 400. This keeps the
-        conversation readable for the model without touching the saved JSON.
+        OpenAI-compatible gateways reject those with HTTP 400. This keeps every
+        valid assistant/tool pair so tool loops still work, drops orphaned
+        turns, and leaves the saved JSON untouched.
         """
-        out: List[Dict[str, Any]] = []
-        for msg in messages or []:
-            role = msg.get("role")
+        system: List[Dict[str, Any]] = []
+        rest: List[Dict[str, Any]] = []
+        items = list(messages or [])
+        i = 0
+        while i < len(items):
+            msg = items[i]
+            role = msg.get("role") if isinstance(msg, dict) else None
             if role == "system":
-                out.append({"role": "system", "content": str(msg.get("content") or "")})
-            elif role == "tool":
+                system.append({"role": "system", "content": str(msg.get("content") or "")})
+                i += 1
                 continue
-            elif role == "user":
+            if role == "user":
                 content = msg.get("content")
                 if isinstance(content, list):
                     parts: List[Dict[str, Any]] = []
@@ -214,17 +227,67 @@ class Agent:
                         elif part.get("type") == "image_url" and part.get("image_url"):
                             parts.append(part)
                     content = parts or ""
-                out.append({"role": "user", "content": content})
-            elif role == "assistant":
+                rest.append({"role": "user", "content": content})
+                i += 1
+                continue
+            if role == "assistant":
                 content = msg.get("content")
                 if isinstance(content, list):
                     content = " ".join(
                         str(p.get("text") or "") for p in content if isinstance(p, dict)
                     )
-                out.append({"role": "assistant", "content": str(content or "")})
-        system = [m for m in out if m.get("role") == "system"]
-        rest = [m for m in out if m.get("role") != "system"]
-        return system + rest[-24:]
+                content = str(content or "")
+                calls: List[Dict[str, Any]] = []
+                for call in msg.get("tool_calls") or []:
+                    if not isinstance(call, dict):
+                        continue
+                    fn = call.get("function") if isinstance(call.get("function"), dict) else {}
+                    name = fn.get("name") or call.get("name") or ""
+                    args = fn.get("arguments")
+                    if args is None:
+                        args = call.get("arguments")
+                    if not isinstance(args, str):
+                        args = json.dumps(args if args is not None else {}, ensure_ascii=False)
+                    cid = str(call.get("id") or "")
+                    if cid and name:
+                        calls.append({
+                            "id": cid, "type": "function",
+                            "function": {"name": str(name), "arguments": args},
+                        })
+                call_ids = {c["id"] for c in calls}
+                replies: Dict[str, str] = {}
+                j = i + 1
+                while j < len(items) and isinstance(items[j], dict) and items[j].get("role") == "tool":
+                    tid = str(items[j].get("tool_call_id") or "")
+                    if tid in call_ids and tid not in replies:
+                        replies[tid] = str(items[j].get("content") or "")
+                    j += 1
+                valid = [c for c in calls if c["id"] in replies]
+                if valid:
+                    rest.append({"role": "assistant", "content": content, "tool_calls": valid})
+                    for call in valid:
+                        rest.append({"role": "tool", "tool_call_id": call["id"],
+                                     "content": replies[call["id"]]})
+                elif content.strip():
+                    rest.append({"role": "assistant", "content": content})
+                i = j
+                continue
+            # Orphan tool messages and unknown roles are skipped.
+            i += 1
+        # Keep the last 24 groups; an assistant tool exchange counts as one.
+        groups: List[List[Dict[str, Any]]] = []
+        current: Optional[List[Dict[str, Any]]] = None
+        for item in rest:
+            if item["role"] == "assistant":
+                current = [item]
+                groups.append(current)
+            elif item["role"] == "tool" and current is not None:
+                current.append(item)
+            else:
+                current = None
+                groups.append([item])
+        kept = [m for group in groups[-24:] for m in group]
+        return system + kept
 
     def stream_once(self, messages: List[Dict[str, Any]], use_tools: bool = True,
                     cancel: Optional[threading.Event] = None) -> Dict[str, Any]:
@@ -290,7 +353,7 @@ class Agent:
                 break
             except urllib.error.HTTPError as exc:
                 body = exc.read().decode("utf-8", "replace")
-                last_error = self._http_error(exc)
+                last_error = self._http_error(exc, body)
                 if exc.code != 400:
                     raise RuntimeError(last_error) from exc
             except urllib.error.URLError as exc:
@@ -367,6 +430,8 @@ class Agent:
                     if fn.get("arguments"):
                         entry["arguments"] += str(fn["arguments"])
 
+        if cancel is not None:
+            cancel.response = None
         tail_text, tail_thought = router.flush()
         if tail_text:
             result["text"] += tail_text
@@ -418,8 +483,9 @@ class Agent:
                     pass
 
     @staticmethod
-    def _http_error(exc: urllib.error.HTTPError) -> str:
-        body = exc.read().decode("utf-8", "replace")
+    def _http_error(exc: urllib.error.HTTPError, body: Optional[str] = None) -> str:
+        if body is None:
+            body = exc.read().decode("utf-8", "replace")
         try:
             obj = json.loads(body)
             message = (obj.get("error") or {}).get("message") if isinstance(obj.get("error"), dict) else obj.get("error")
@@ -567,19 +633,12 @@ class Agent:
                 self.store.append(session, assistant)
                 final_message = assistant
                 break
-        except (AgentCancelled, OSError, ValueError) as exc:
+        except Exception as exc:
             # Closing the LLM response to interrupt it can surface as a read
             # error; treat that as a normal user stop.
-            if not stopped() and not isinstance(exc, AgentCancelled):
-                raise
-            self._cleanup_cancelled(session)
-            self.store.append_activity(session, {"type": "status", "text": "Đã dừng bởi người dùng"})
-            self.store.save(session)
-            yield {"type": "status", "text": "Đã dừng"}
-            return
-        except Exception as exc:
-            if stopped():
+            if stopped() or isinstance(exc, AgentCancelled):
                 self._cleanup_cancelled(session)
+                self.store.append_activity(session, {"type": "status", "text": "Đã dừng bởi người dùng"})
                 self.store.save(session)
                 yield {"type": "status", "text": "Đã dừng"}
                 return
@@ -604,7 +663,7 @@ class Agent:
     @staticmethod
     def _tool_label(name: str, args: Any) -> str:
         if isinstance(args, dict):
-            for key in ("command", "path", "pattern", "query", "url", "id", "url", "prompt"):
+            for key in ("command", "path", "pattern", "query", "url", "id", "prompt"):
                 if key in args and args[key]:
                     value = str(args[key]).replace("\n", " ")
                     return f"{name} · {value[:90]}"
