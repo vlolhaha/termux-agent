@@ -50,7 +50,9 @@ class CodexDeviceTest(unittest.TestCase):
         self.assertEqual(flow["user_code"], "AB-12")
         self.assertEqual(flow["verification_uri"], "https://auth.openai.com/codex/device")
         self.assertEqual(flow["interval"], 8)
-        self.assertEqual(fake.calls[0][1]["payload"], {"client_id": providers.CODEX_CLIENT_ID})
+        self.assertEqual(fake.calls[0][1]["payload"], {"client_id": providers.CODEX_CLIENT_ID, "scope": providers.CODEX_SCOPE})
+        self.assertIn("api.connectors.read", providers.CODEX_SCOPE)
+        self.assertIn("api.connectors.invoke", providers.CODEX_SCOPE)
 
     def test_poll_pending_then_tokens(self):
         routes = {
@@ -91,6 +93,7 @@ class CodexDeviceTest(unittest.TestCase):
         self.assertEqual(config["oauth"]["refresh_token"], "rt2")
         self.assertEqual(config["oauth"]["account_id"], "acct_123")
         self.assertEqual(fake.calls[0][1]["payload"]["grant_type"], "refresh_token")
+        self.assertEqual(fake.calls[0][1]["payload"]["scope"], providers.CODEX_SCOPE)
 
     def test_fresh_token_is_not_refreshed(self):
         config = {

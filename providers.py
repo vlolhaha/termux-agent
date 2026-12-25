@@ -25,6 +25,9 @@ class ProviderError(Exception):
 
 # ----------------------------------------------------------------- constants
 CODEX_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
+# Codex CLI asks for the connector scopes too. Without them the Codex backend
+# rejects the token and free ChatGPT accounts get HTTP 429 insufficient_quota.
+CODEX_SCOPE = "openid profile email offline_access api.connectors.read api.connectors.invoke"
 CODEX_ISSUER = "https://auth.openai.com"
 CODEX_BASE = "https://chatgpt.com/backend-api/codex"
 CODEX_ORIGINATOR = "codex_cli_rs"
@@ -193,7 +196,7 @@ def start_device(provider_id: str) -> Dict[str, Any]:
     if provider_id == "openai-codex":
         code, data = _request(
             CODEX_ISSUER + "/api/accounts/deviceauth/usercode",
-            payload={"client_id": CODEX_CLIENT_ID},
+            payload={"client_id": CODEX_CLIENT_ID, "scope": CODEX_SCOPE},
         )
         if code != 200 or not data.get("user_code") or not data.get("device_auth_id"):
             raise ProviderError("Không bắt đầu được đăng nhập OpenAI: " + _message(data, code))
@@ -357,7 +360,7 @@ def ensure_fresh(config: Dict[str, Any]) -> bool:
                 "grant_type": "refresh_token",
                 "refresh_token": refresh_token,
                 "client_id": CODEX_CLIENT_ID,
-                "scope": "openid profile email offline_access",
+                "scope": CODEX_SCOPE,
             },
             form=True,
         )

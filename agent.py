@@ -826,7 +826,10 @@ class Agent:
                 message = obj.get("message") or body
         except ValueError:
             message = body
-        return f"HTTP {exc.code}: {str(message)[:1500]}"
+        text = f"HTTP {exc.code}: {str(message)[:1500]}"
+        if exc.code == 429 and "insufficient_quota" in str(message):
+            text += "\nGợi ý: token thiếu quyền Codex (connectors) hoặc phiên đã cũ. Hãy chạy /connect và đăng nhập lại OpenAI."
+        return text
 
     # -------------------------------------------------------------- main loop
     @staticmethod
