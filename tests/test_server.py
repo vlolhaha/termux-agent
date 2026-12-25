@@ -181,6 +181,8 @@ class ServerTest(unittest.TestCase):
         status, body, _ = self.request("GET", files["note.txt"]["url"], raw=True)
         self.assertEqual(status, 200)
         self.assertEqual(body, b"hello upload")
+        self.assertTrue((self.app / "upload" / sid / "note.txt").is_file())
+        self.assertTrue(files["note.txt"]["path"].startswith("upload/"))
 
         # Chat: mock upstream calls todowrite, then answers.
         status, body, ctype = self.request("POST", "/api/chat", {"session_id": sid, "text": "run it"}, raw=True)
@@ -232,6 +234,75 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("invalid api key", errors[0]["message"])
         self.assertIn("done", [name for name, _ in events])
+
+    def test_connect_providers_and_github_token(self):
+        from unittest import mock
+        status, data, _ = self.request("GET", "/api/connect/providers")
+        self.assertEqual(status, 200)
+        self.assertEqual([p["id"] for p in data["providers"]],
+                         ["openai-codex", "openai", "github-copilot", "gemini", "github"])
+        with mock.patch("providers.verify_github_token", return_value={"token": "ghp_test", "login": "octocat"}):
+            status, data, _ = self.request("POST", "/api/connect/apikey",
+                                           {"provider": "github", "api_key": "ghp_test"})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["config"]["github_connected"])
+        self.assertEqual(data["config"]["github_login"], "octocat")
+        self.assertNotIn("github", data["config"])
+        self.assertNotIn("ghp_test", json.dumps(data))
+        saved = json.loads((self.app / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["github"], {"token": "ghp_test", "login": "octocat"})
+        status, data, _ = self.request("GET", "/api/connect/providers")
+        github = [p for p in data["providers"] if p["id"] == "github"][0]
+        self.assertTrue(github["connected"])
+        status, data, _ = self.request("POST", "/api/connect/disconnect", {"provider": "github"})
+        self.assertFalse(data["config"]["github_connected"])
+        saved = json.loads((self.app / "config.json").read_text(encoding="utf-8"))
+        self.assertNotIn("github", saved)
+
+    def test_connect_gemini_apikey(self):
+        from unittest import mock
+        with mock.patch("providers.list_models", return_value=["gemini-2.5-pro", "gemini-2.5-flash"]):
+            status, data, _ = self.request("POST", "/api/connect/apikey",
+                                           {"provider": "gemini", "api_key": "g-key"})
+        self.assertEqual(status, 200)
+        config = data["config"]
+        self.assertEqual(config["provider"], "gemini")
+        self.assertEqual(config["base_url"], "https://generativelanguage.googleapis.com/v1beta/openai")
+        self.assertEqual(config["model"], "gemini-2.5-flash")
+        self.assertTrue(config["has_api_key"])
+
+    def test_connect_device_flow(self):
+        import time
+        from unittest import mock
+        flow = {"provider": "openai-codex", "user_code": "AB-12", "device_code": "d1",
+                "verification_uri": "https://auth.openai.com/codex/device", "interval": 1, "expires_in": 900}
+        creds = {"provider": "openai-codex", "access_token": "at", "refresh_token": "rt",
+                 "expires_at": 9999999999, "account_id": "acct_1"}
+        with mock.patch("providers.start_device", return_value=dict(flow)), \
+             mock.patch("providers.poll_device", return_value=("ok", creds)), \
+             mock.patch("providers.list_models", return_value=["gpt-5.1-codex", "gpt-5"]):
+            status, data, _ = self.request("POST", "/api/connect/device", {"provider": "openai-codex"})
+            self.assertEqual(status, 200)
+            self.assertEqual(data["user_code"], "AB-12")
+            self.assertNotIn("device_code", data)
+            state = {"status": "pending"}
+            for _ in range(50):
+                status, state, _ = self.request("GET", "/api/connect/status?provider=openai-codex")
+                if state["status"] != "pending":
+                    break
+                time.sleep(0.1)
+            self.assertEqual(state["status"], "ok")
+        saved = json.loads((self.app / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["provider"], "openai-codex")
+        self.assertEqual(saved["model"], "gpt-5.1-codex")
+        self.assertEqual(saved["base_url"], "https://chatgpt.com/backend-api/codex")
+        self.assertEqual(saved["oauth"]["account_id"], "acct_1")
+        self.assertTrue(saved["api_key"])
+
+    def test_commands_include_connect(self):
+        status, data, _ = self.request("GET", "/api/commands")
+        ids = [c["id"] for c in data["commands"]]
+        self.assertIn("/connect", ids)
 
     def test_cancel_active_generation(self):
         # A slow upstream lets us stop mid-request.

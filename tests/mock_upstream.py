@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -47,8 +48,10 @@ def final_events(text: str, reasoning: str = "", usage: dict | None = None) -> l
 class MockUpstream:
     def __init__(self):
         self.requests: list[dict] = []
+        self.headers_log: list[dict] = []
         self.fail_first = 0
         self.status_override: tuple[int, str] | None = None
+        self.event_delay = 0.0
         self.responder = self._default_responder
         self._lock = threading.Lock()
         outer = self
@@ -77,6 +80,7 @@ class MockUpstream:
                 payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
                 with outer._lock:
                     outer.requests.append(payload)
+                    outer.headers_log.append({k.lower(): v for k, v in self.headers.items()})
                     if outer.fail_first > 0:
                         outer.fail_first -= 1
                         return self._send_json(400, {"error": {"message": "legacy payload rejected"}})
@@ -86,6 +90,22 @@ class MockUpstream:
                 if override:
                     code, message = override
                     return self._send_json(code, {"error": {"message": message}})
+                if self.path.endswith("/responses"):
+                    # Responses API streaming (Codex backend).
+                    events = responder(payload, index)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Connection", "close")
+                    self.close_connection = True
+                    self.end_headers()
+                    for event in events:
+                        kind = event.get("type", "message")
+                        chunk = f"event: {kind}\ndata: {json.dumps(event)}\n\n".encode("utf-8")
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                        if outer.event_delay:
+                            time.sleep(outer.event_delay)
+                    return
                 if not payload.get("stream", False):
                     return self._send_json(200, {
                         "choices": [{"message": {"role": "assistant", "content": "ok"}}],

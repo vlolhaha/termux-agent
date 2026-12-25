@@ -314,5 +314,22 @@ class ToolsTest(unittest.TestCase):
         self.assertIn("boom", out)
 
 
+class ShellAuthEnvTest(ToolsTest):
+    def test_github_token_is_wired_into_shell_env(self):
+        self.config["github"] = {"token": "ghp_secret", "login": "octocat"}
+        env = self.registry._shell_env()
+        self.assertEqual(env["GITHUB_TOKEN"], "ghp_secret")
+        self.assertEqual(env["GH_TOKEN"], "ghp_secret")
+        self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+        count = int(env["GIT_CONFIG_COUNT"])
+        keys = [env.get(f"GIT_CONFIG_KEY_{i}") for i in range(count)]
+        self.assertIn("credential.helper", keys)
+
+    def test_shell_uses_github_token(self):
+        self.config["github"] = {"token": "ghp_secret", "login": "octocat"}
+        out = self.registry.tool_shell({"command": "printf %s \"$GITHUB_TOKEN\""}, lambda *a: None)
+        self.assertIn("ghp_secret", out)
+
+
 if __name__ == "__main__":
     unittest.main()

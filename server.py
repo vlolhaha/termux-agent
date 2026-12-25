@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import threading
+import time
 import traceback
 import urllib.error
 import urllib.parse
@@ -23,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import providers
 from agent import Agent, normalize_base_url
 from mcp import MCPManager
 from plugins import PluginManager
@@ -43,6 +45,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "system_prompt_extra": "",
     "include_usage": True,
     "theme": "dark",
+    "provider": "custom",
+    "oauth": {},
+    "reasoning_effort": "medium",
 }
 
 
@@ -61,8 +66,11 @@ class AppState:
         )
         self.agent = Agent(self.config, self.store, self.registry)
         self.registry.agent = self.agent
+        self.agent.on_config_change = self.persist_config
         self._cancel_lock = threading.Lock()
         self._cancels: Dict[str, threading.Event] = {}
+        self._connect_lock = threading.Lock()
+        self._flows: Dict[str, Dict[str, Any]] = {}
 
     def begin_cancel(self, sid: str) -> threading.Event:
         event = threading.Event()
@@ -110,15 +118,148 @@ class AppState:
         self.config.pop("max_iterations", None)
         self.config["cwd"] = str(self.config.get("cwd") or self.app_dir)
         self.registry.workspace = str(Path(self.config["cwd"]).resolve())
-        self.config_path.write_text(
-            json.dumps(self.config, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        self.persist_config()
         return self.config
+
+    def persist_config(self) -> None:
+        try:
+            self.config_path.write_text(
+                json.dumps(self.config, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        except OSError:
+            pass
 
     def public_config(self) -> Dict[str, Any]:
         cfg = dict(self.config)
+        github = self.config.get("github") if isinstance(self.config.get("github"), dict) else {}
+        cfg.pop("github", None)
+        cfg["github_connected"] = bool(github.get("token"))
+        cfg["github_login"] = str(github.get("login") or "")
         cfg["has_api_key"] = bool(cfg.get("api_key"))
         return cfg
+
+    # ---------------------------------------------------- provider connections
+    def connect_providers(self) -> list:
+        current = str(self.config.get("provider") or "custom")
+        github = self.config.get("github") if isinstance(self.config.get("github"), dict) else {}
+        out = []
+        for item in providers.PROVIDERS:
+            row = dict(item)
+            if item["id"] == "github":
+                row["connected"] = bool(github.get("token"))
+                row["account"] = str(github.get("login") or "")
+            else:
+                row["connected"] = current == item["id"]
+            out.append(row)
+        return out
+
+    @staticmethod
+    def public_flow(flow: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "provider": flow.get("provider"),
+            "status": flow.get("status"),
+            "user_code": flow.get("user_code"),
+            "verification_uri": flow.get("verification_uri"),
+            "interval": flow.get("interval"),
+            "expires_at": flow.get("expires_at"),
+            "error": flow.get("error"),
+        }
+
+    def start_connect(self, provider_id: str) -> Dict[str, Any]:
+        provider = providers.PROVIDERS_BY_ID.get(provider_id)
+        if not provider or provider.get("auth") != "device":
+            raise providers.ProviderError("Provider không hỗ trợ đăng nhập bằng mã thiết bị.")
+        flow = providers.start_device(provider_id)
+        flow["status"] = "pending"
+        flow["started_at"] = time.time()
+        flow["expires_at"] = time.time() + float(flow.get("expires_in") or 900)
+        with self._connect_lock:
+            self._flows[provider_id] = flow
+        threading.Thread(target=self._poll_connect, args=(flow,), daemon=True).start()
+        return self.public_flow(flow)
+
+    def _poll_connect(self, flow: Dict[str, Any]) -> None:
+        provider_id = str(flow.get("provider"))
+        interval = max(1, int(flow.get("interval") or 5))
+        while True:
+            time.sleep(interval)
+            if flow.get("status") != "pending":
+                return
+            if time.time() > float(flow.get("expires_at") or 0):
+                flow["status"] = "expired"
+                flow["error"] = "Mã đăng nhập đã hết hạn. Hãy thử lại."
+                return
+            try:
+                status, payload = providers.poll_device(provider_id, str(flow.get("device_code")), str(flow.get("user_code")))
+            except providers.ProviderError as exc:
+                flow["status"] = "error"
+                flow["error"] = str(exc)
+                return
+            except Exception as exc:
+                flow["status"] = "error"
+                flow["error"] = f"Lỗi đăng nhập: {exc}"
+                return
+            if status == "pending":
+                continue
+            if status != "ok":
+                flow["status"] = "error"
+                flow["error"] = str(payload or "Đăng nhập thất bại")
+                return
+            try:
+                self._apply_connection(provider_id, credentials=payload)
+            except Exception as exc:
+                flow["status"] = "error"
+                flow["error"] = str(exc)
+                return
+            flow["status"] = "ok"
+            flow.pop("device_code", None)
+            return
+
+    def _apply_connection(self, provider_id: str, credentials: Optional[Dict[str, Any]] = None,
+                          api_key: Optional[str] = None, model: Optional[str] = None,
+                          strict: bool = False) -> None:
+        if strict:
+            temp = dict(self.config)
+            providers.apply_provider(temp, provider_id, credentials=credentials,
+                                     api_key=api_key, model=model, strict=True)
+            self.config.update(temp)
+        else:
+            providers.apply_provider(self.config, provider_id, credentials=credentials,
+                                     api_key=api_key, model=model)
+        self.config["cwd"] = str(self.config.get("cwd") or self.app_dir)
+        self.registry.workspace = str(Path(self.config["cwd"]).resolve())
+        self.persist_config()
+
+    def connect_apikey(self, provider_id: str, api_key: str, model: Optional[str] = None) -> Dict[str, Any]:
+        provider = providers.PROVIDERS_BY_ID.get(provider_id)
+        if not provider or provider.get("auth") not in ("apikey", "token"):
+            raise providers.ProviderError("Provider này không dùng API key hoặc token.")
+        if provider_id == "github":
+            # GitHub token is for git/gh tooling; it does not change the chat model.
+            self.config["github"] = providers.verify_github_token(api_key)
+            self.persist_config()
+            return self.public_config()
+        if not str(api_key or "").strip():
+            raise providers.ProviderError("Hãy nhập API key.")
+        self._apply_connection(provider_id, api_key=str(api_key).strip(), model=model, strict=True)
+        return self.public_config()
+
+    def disconnect_provider(self, provider_id: str) -> None:
+        if provider_id == "github":
+            if self.config.pop("github", None) is not None:
+                self.persist_config()
+            return
+        if str(self.config.get("provider") or "custom") != provider_id:
+            return
+        provider_bases = (providers.CODEX_BASE, providers.COPILOT_BASE,
+                          providers.OPENAI_BASE, providers.GEMINI_BASE)
+        self.config["provider"] = "custom"
+        self.config["oauth"] = {}
+        if str(self.config.get("base_url") or "").rstrip("/") in provider_bases:
+            self.config["base_url"] = ""
+        self.config["api_key"] = ""
+        self.config["model"] = ""
+        self.persist_config()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -219,6 +360,7 @@ class Handler(BaseHTTPRequestHandler):
             commands = [
                 {"id": "/new", "label": "New chat", "description": "Tạo session mới"},
                 {"id": "/clear", "label": "Clear chat", "description": "Xoá nội dung session hiện tại"},
+                {"id": "/connect", "label": "Connect provider", "description": "Đăng nhập OpenAI (ChatGPT), GitHub Copilot, Gemini"},
                 {"id": "/settings", "label": "Settings", "description": "Base URL, API key, model"},
                 {"id": "/model", "label": "Change model", "description": "Chọn model nhanh"},
                 {"id": "/tools", "label": "Tools", "description": "Xem tool / skill / plugin / MCP"},
@@ -230,6 +372,18 @@ class Handler(BaseHTTPRequestHandler):
                 commands.append({"id": "/" + skill["name"], "label": skill["name"],
                                  "description": "Skill: " + (skill.get("description") or "")[:80]})
             return self._json({"ok": True, "commands": commands})
+        if route == "/api/connect/providers":
+            return self._json({"ok": True, "providers": state.connect_providers(),
+                               "current": state.config.get("provider") or "custom"})
+        if route == "/api/connect/status":
+            provider_id = self._query().get("provider", "")
+            with state._connect_lock:
+                flow = dict(state._flows.get(provider_id) or {})
+            if not flow:
+                return self._json({"ok": True, "provider": provider_id, "status": "idle"})
+            payload = state.public_flow(flow)
+            payload["ok"] = True
+            return self._json(payload)
         if route == "/api/models":
             return self._proxy_models()
         if route == "/api/file":
@@ -251,7 +405,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, candidate.read_bytes(), ctype)
 
     def _serve_upload(self, rel: str) -> None:
-        root = (self.state.app_dir / "uploads").resolve()
+        root = (self.state.app_dir / "upload").resolve()
         candidate = (root / rel).resolve()
         if root not in candidate.parents or not candidate.is_file():
             return self._error("File not found", 404)
@@ -259,19 +413,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, candidate.read_bytes(), ctype)
 
     def _proxy_models(self) -> None:
-        cfg = self.state.config
-        base = normalize_base_url(cfg.get("base_url"))
-        if not base:
-            return self._error("Chưa cấu hình base URL")
-        url = base + "/models"
-        headers = {"Accept": "application/json", "User-Agent": "termux-agent/1.0"}
-        if cfg.get("api_key"):
-            headers["Authorization"] = "Bearer " + str(cfg["api_key"])
         try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                data = json.loads(resp.read().decode("utf-8", "replace"))
-            ids = [m.get("id") for m in data.get("data", []) if isinstance(m, dict) and m.get("id")]
+            ids = providers.list_models(self.state.config)
             self._json({"ok": True, "models": ids})
         except Exception as exc:
             self._error(f"Không lấy được danh sách model: {exc}", 502)
@@ -282,6 +425,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route == "/api/config":
                 return self._post_config()
+            if route == "/api/connect/device":
+                return self._connect_device()
+            if route == "/api/connect/apikey":
+                return self._connect_apikey()
+            if route == "/api/connect/disconnect":
+                return self._connect_disconnect()
             if route == "/api/session/new":
                 return self._new_session()
             if route == "/api/upload":
@@ -307,6 +456,33 @@ class Handler(BaseHTTPRequestHandler):
         config = self.state.save_config(incoming.get("config", incoming))
         self._json({"ok": True, "config": self.state.public_config()})
 
+    def _connect_device(self) -> None:
+        body = self._read_json()
+        provider_id = str(body.get("provider") or "")
+        try:
+            flow = self.state.start_connect(provider_id)
+        except providers.ProviderError as exc:
+            return self._error(str(exc), 400)
+        payload = dict(flow)
+        payload["ok"] = True
+        self._json(payload)
+
+    def _connect_apikey(self) -> None:
+        body = self._read_json()
+        provider_id = str(body.get("provider") or "")
+        try:
+            config = self.state.connect_apikey(provider_id, str(body.get("api_key") or ""),
+                                               body.get("model") or None)
+        except providers.ProviderError as exc:
+            return self._error(str(exc), 400)
+        self._json({"ok": True, "config": config})
+
+    def _connect_disconnect(self) -> None:
+        body = self._read_json()
+        provider_id = str(body.get("provider") or "")
+        self.state.disconnect_provider(provider_id)
+        self._json({"ok": True, "config": self.state.public_config()})
+
     def _new_session(self) -> None:
         body = self._read_json()
         meta = {"model": self.state.config.get("model", ""), "base_url": self.state.config.get("base_url", "")}
@@ -318,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
         sid = str(body.get("session_id") or "shared")
         if not re.match(r"^[A-Za-z0-9_-]{1,64}$", sid):
             sid = "shared"
-        target = self.state.app_dir / "uploads" / sid
+        target = self.state.app_dir / "upload" / sid
         target.mkdir(parents=True, exist_ok=True)
         files = body.get("files") or []
         saved = []
@@ -362,7 +538,7 @@ class Handler(BaseHTTPRequestHandler):
                 "inline": inline,
                 "data_url": data_url,
                 "detail": item.get("detail") or "auto",
-                "url": "/api/file?path=" + urllib.parse.quote(rel.replace("uploads/", "", 1)),
+                "url": "/api/file?path=" + urllib.parse.quote(rel.replace("upload/", "", 1)),
             })
         self._json({"ok": True, "files": saved})
 
@@ -370,7 +546,16 @@ class Handler(BaseHTTPRequestHandler):
         body = self._read_json()
         cfg = dict(self.state.config)
         if body.get("config"):
-            cfg.update(body["config"])
+            incoming = body["config"]
+            cfg.update(incoming)
+            if "provider" not in incoming:
+                cfg["provider"] = "custom"
+        if providers.is_codex(cfg):
+            try:
+                models = providers.list_models(cfg)
+                return self._json({"ok": True, "reply": f"Codex OK · {len(models)} model"})
+            except Exception as exc:
+                return self._error(f"Kết nối thất bại: {exc}", 502)
         base = normalize_base_url(cfg.get("base_url"))
         if not base:
             return self._error("Chưa cấu hình base URL")
@@ -379,6 +564,7 @@ class Handler(BaseHTTPRequestHandler):
         headers = {"Content-Type": "application/json", "User-Agent": "termux-agent/1.0"}
         if cfg.get("api_key"):
             headers["Authorization"] = "Bearer " + str(cfg["api_key"])
+        headers.update(providers.provider_headers(cfg))
         payload = {
             "model": cfg["model"],
             "messages": [{"role": "user", "content": "Reply with the single word: ok"}],

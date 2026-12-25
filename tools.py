@@ -135,6 +135,28 @@ class ToolRegistry:
         return p
 
     # ------------------------------------------------------------------ shell
+    def _shell_env(self) -> Dict[str, str]:
+        """Environment for shell tools, with the connected GitHub token wired into git/gh."""
+        env = dict(os.environ)
+        github = self.config.get("github") if isinstance(self.config, dict) else None
+        token = ""
+        if isinstance(github, dict):
+            token = str(github.get("token") or "").strip()
+        if not token:
+            token = str(os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+        if token:
+            env["GITHUB_TOKEN"] = token
+            env["GH_TOKEN"] = token
+            env["GIT_TERMINAL_PROMPT"] = "0"
+            try:
+                count = int(env.get("GIT_CONFIG_COUNT") or 0)
+            except ValueError:
+                count = 0
+            env[f"GIT_CONFIG_KEY_{count}"] = "credential.helper"
+            env[f"GIT_CONFIG_VALUE_{count}"] = '!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'
+            env["GIT_CONFIG_COUNT"] = str(count + 1)
+        return env
+
     def tool_shell(self, args: Dict[str, Any], emit: Callable) -> str:
         command = str(args.get("command") or "")
         workdir = args.get("workdir") or self.workspace
@@ -147,14 +169,16 @@ class ToolRegistry:
                 fh.write("")
             if shutil.which("setsid"):
                 proc = subprocess.Popen(["setsid", "sh", "-c", f"({command}) >'{marker}' 2>&1"],
-                                        cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                        cwd=cwd, env=self._shell_env(),
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             else:
                 proc = subprocess.Popen(["sh", "-c", f"({command}) >'{marker}' 2>&1"],
-                                        cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                        cwd=cwd, env=self._shell_env(),
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return f"Started background process pid={proc.pid}; output: {marker}"
         try:
-            proc = subprocess.run(["sh", "-c", command], cwd=cwd, capture_output=True,
-                                  timeout=timeout, text=True, errors="replace")
+            proc = subprocess.run(["sh", "-c", command], cwd=cwd, env=self._shell_env(),
+                                  capture_output=True, timeout=timeout, text=True, errors="replace")
         except subprocess.TimeoutExpired:
             return f"Command timed out after {timeout}s: {command}"
         out = (proc.stdout or "") + (proc.stderr or "")

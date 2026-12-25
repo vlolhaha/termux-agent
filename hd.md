@@ -65,7 +65,7 @@ Biến môi trường hỗ trợ (tuỳ chọn): `AI_BASE_URL`, `AI_API_KEY`, `A
 | Display name | tên hiển thị trên giao diện |
 | Temperature / Max tokens | 0.7 / 8192 |
 | Workspace directory | thư mục gốc cho `shell`, `read`, `write`, `edit`, `glob`, `grep` |
-| Extra system prompt | instruction bổ sung nối sau system prompt của OpenCode |
+| Extra system prompt | instruction bổ sung nối sau system prompt mặc định |
 
 3. Bấm **Test connection**. Thấy `Kết nối OK: ...` là cấu hình đúng.
 4. Bấm **Save settings**.
@@ -91,6 +91,8 @@ Gõ `/` trong ô nhập để mở menu (dùng ↑/↓ và Enter):
 
 - `/new` — tạo chat mới
 - `/clear` — xoá chat hiện tại
+- `/connect` — mở menu kết nối provider: OpenAI ChatGPT (device code), OpenAI API key,
+  GitHub Copilot (device code), Google Gemini (API key), GitHub token (push/pull/repo)
 - `/settings` — mở cấu hình
 - `/model` — chọn model
 - `/tools` — xem tool/integration
@@ -102,7 +104,7 @@ Gõ `/` trong ô nhập để mở menu (dùng ↑/↓ và Enter):
 ### Upload file
 
 Bấm **+** → **Upload files** (mọi loại file) hoặc **Upload image** (chỉ ảnh) → chọn file.
-File lưu tại `uploads/<session-id>/`.
+File lưu tại `upload/<session-id>/`.
 
 - File text (< 200 KB) được nhúng vào nội dung gửi cho model (tối đa 20.000 ký tự).
 - File khác chỉ gửi kèm đường dẫn và có thể được agent đọc bằng tool `read`.
@@ -119,7 +121,7 @@ File lưu tại `uploads/<session-id>/`.
 
 Repo có sẵn:
 
-- `assets/opencode_system_prompt.txt` — system prompt nguyên bản OpenCode v2.3.0
+- `assets/system_prompt.txt` — system prompt mặc định cho coding agent
 - `assets/opencode_tools.json` — **45 tool schema**, gộp từ các bản capture thật của
   `opencode2api`: 41 tool OpenCode v2.3.0 + `patch` (capture v2) + `bash`, `task`,
   `todowrite` (capture v1).
@@ -222,6 +224,8 @@ Tạo `plugins/<tên>.py` export `TOOLS` (schema OpenAI function) và `HANDLERS`
 ```
 GET    /api/config            POST   /api/config
 GET    /api/models            POST   /api/test
+GET    /api/connect/providers GET    /api/connect/status?provider=<id>
+POST   /api/connect/device    POST   /api/connect/apikey   POST /api/connect/disconnect
 GET    /api/sessions          POST   /api/session/new
 GET    /api/session/<id>      DELETE /api/session/<id>
 POST   /api/chat              (SSE streaming)

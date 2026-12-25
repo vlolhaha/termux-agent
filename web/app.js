@@ -308,9 +308,12 @@
     if (state.busy) return;
     if (!state.session) await newChat(false);
     const sessionId = state.session.id;
-    $('#emptyState')?.remove();
+    $('#thread').querySelector('.empty')?.remove();
+    // Show the user's message right away; the server saves it while streaming.
+    $('#thread').appendChild(renderStoredMessage({ role: 'user', content: text, attachments }));
     const live = createLiveMessage();
     $('#thread').appendChild(live);
+    scrollBottom(true);
     state.live = live;
     state.liveRaw = '';
     state.liveThought = '';
@@ -706,6 +709,7 @@
           newChat().then(() => { if (old) api('/api/session/' + old, { method: 'DELETE' }).then(loadSessions).catch(() => {}); });
         }
         break;
+      case '/connect': openConnect(); break;
       case '/settings': openSettings(); break;
       case '/model': openModelMenu(); break;
       case '/tools': openTools(); break;
@@ -771,6 +775,7 @@
       cwd: $('#cfgCwd').value.trim(),
       system_prompt_extra: $('#cfgExtra').value,
       theme: $('#cfgTheme').value,
+      provider: 'custom',
     };
     try {
       const res = await api('/api/config', { method: 'POST', body: JSON.stringify({ config }) });
@@ -805,6 +810,117 @@
     } catch (err) {
       menu.innerHTML = `<div class="popover-note">${esc(err.message)}</div>`;
     }
+  }
+
+  /* --------------------------------------------------------- connect modal */
+  const connectState = { pollTimer: null };
+
+  function stopConnectPoll() {
+    if (connectState.pollTimer) { clearInterval(connectState.pollTimer); connectState.pollTimer = null; }
+  }
+
+  async function openConnect() {
+    stopConnectPoll();
+    openModal('connectModal');
+    const body = $('#connectBody');
+    body.innerHTML = '<div class="empty-note">Đang tải…</div>';
+    try {
+      const res = await api('/api/connect/providers');
+      renderConnect(res.providers || []);
+    } catch (err) {
+      body.innerHTML = `<div class="empty-note">${esc(err.message)}</div>`;
+    }
+  }
+
+  function renderConnect(providers) {
+    const body = $('#connectBody');
+    body.innerHTML = providers.map((p) => `
+      <div class="provider-card" data-id="${esc(p.id)}">
+        <div class="provider-head">
+          <div class="provider-info">
+            <div class="row-title">${esc(p.name)}${p.connected ? ' <span class="pill">active</span>' : ''}</div>
+            <div class="row-meta">${esc(p.description || '')}</div>
+          </div>
+          <div class="provider-actions">
+            ${p.auth === 'device' ? '<button class="primary-btn" data-act="device">Đăng nhập</button>' : '<button class="ghost-btn" data-act="keyform">Nhập API key</button>'}
+            ${p.connected ? '<button class="ghost-btn" data-act="disconnect">Ngắt</button>' : ''}
+          </div>
+        </div>
+        <div class="provider-extra hidden"></div>
+      </div>`).join('');
+    body.querySelectorAll('.provider-card').forEach((card) => {
+      const id = card.dataset.id;
+      const extra = card.querySelector('.provider-extra');
+      card.querySelector('[data-act="device"]')?.addEventListener('click', () => startDevice(id, extra));
+      card.querySelector('[data-act="keyform"]')?.addEventListener('click', () => showKeyForm(id, extra));
+      card.querySelector('[data-act="disconnect"]')?.addEventListener('click', async () => {
+        try {
+          await api('/api/connect/disconnect', { method: 'POST', body: JSON.stringify({ provider: id }) });
+          await afterConnect();
+          toast('Đã ngắt kết nối');
+          openConnect();
+        } catch (err) { toast('Lỗi: ' + err.message); }
+      });
+    });
+  }
+
+  async function afterConnect() {
+    await loadConfig();
+    state.commands = (await api('/api/commands')).commands || [];
+  }
+
+  async function startDevice(id, extra) {
+    stopConnectPoll();
+    extra.classList.remove('hidden');
+    extra.innerHTML = '<div class="row-meta">Đang tạo mã đăng nhập…</div>';
+    try {
+      const flow = await api('/api/connect/device', { method: 'POST', body: JSON.stringify({ provider: id }) });
+      extra.innerHTML = `
+        <div class="device-box">
+          <div class="row-meta">Mở trang dưới đây, nhập mã và làm theo hướng dẫn:</div>
+          <div><a href="${esc(flow.verification_uri)}" target="_blank" rel="noreferrer">${esc(flow.verification_uri)}</a></div>
+          <div class="device-code">${esc(flow.user_code || '')}</div>
+          <div class="row-meta" data-role="device-status">Đang chờ bạn xác nhận…</div>
+        </div>`;
+      stopConnectPoll();
+      connectState.pollTimer = setInterval(async () => {
+        let res;
+        try { res = await api('/api/connect/status?provider=' + encodeURIComponent(id)); } catch (_) { return; }
+        if (res.status === 'ok') {
+          stopConnectPoll();
+          try { await afterConnect(); } catch (_) { /* ignore */ }
+          toast('Đã kết nối. Model: ' + (state.config.model || '(chưa chọn)'));
+          openConnect();
+        } else if (res.status === 'error' || res.status === 'expired') {
+          stopConnectPoll();
+          const st = extra.querySelector('[data-role="device-status"]');
+          if (st) { st.textContent = 'Lỗi: ' + (res.error || res.status); st.classList.add('row-error'); }
+        }
+      }, 3000);
+    } catch (err) {
+      extra.innerHTML = `<div class="row-error">${esc(err.message)}</div>`;
+    }
+  }
+
+  function showKeyForm(id, extra) {
+    extra.classList.remove('hidden');
+    extra.innerHTML = `
+      <div class="field"><label>API key / token</label><input type="password" class="key-input" placeholder="Dán API key hoặc token vào đây"></div>
+      <div class="connect-actions"><button class="primary-btn" data-act="savekey">Kết nối</button><span class="row-meta key-status"></span></div>`;
+    const input = extra.querySelector('.key-input');
+    const status = extra.querySelector('.key-status');
+    extra.querySelector('[data-act="savekey"]').addEventListener('click', async () => {
+      const key = input.value.trim();
+      if (!key) { status.textContent = 'Hãy nhập API key.'; return; }
+      status.textContent = 'Đang kiểm tra kết nối…';
+      try {
+        const res = await api('/api/connect/apikey', { method: 'POST', body: JSON.stringify({ provider: id, api_key: key }) });
+        await afterConnect();
+        toast('Đã kết nối. Model: ' + ((res.config && res.config.model) || '(chưa chọn)'));
+        openConnect();
+      } catch (err) { status.textContent = 'Lỗi: ' + err.message; }
+    });
+    input.focus();
   }
 
   /* ----------------------------------------------------------- tools modal */
@@ -857,7 +973,8 @@
     $('#backdrop').classList.remove('hidden');
   }
   function closeModals() {
-    ['settingsModal', 'toolsModal'].forEach((id) => $('#' + id).classList.add('hidden'));
+    stopConnectPoll();
+    ['settingsModal', 'toolsModal', 'connectModal'].forEach((id) => $('#' + id).classList.add('hidden'));
     $('#backdrop').classList.add('hidden');
     $('#activityDrawer').classList.add('hidden');
     $('#modelMenu').classList.add('hidden');

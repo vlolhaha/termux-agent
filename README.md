@@ -23,23 +23,42 @@ Mở **Settings** trên giao diện (hoặc sửa `config.json`):
 | API Key | Gửi dưới dạng `Authorization: Bearer ...` |
 | Model | Tên model, bấm **Load models** để lấy từ `/v1/models` |
 | Workspace | Thư mục gốc cho tool `shell`, `read`, `write`, `edit`, `glob`, `grep` |
-| Extra system prompt | Thêm instruction của bạn sau system prompt của OpenCode |
+| Extra system prompt | Thêm instruction của bạn sau system prompt mặc định |
 
 Agent không giới hạn số vòng tool-call: nó chạy tới khi có câu trả lời cuối
 hoặc tới khi bạn bấm **Stop** / nhấn `Esc`.
 
 `Test connection` gửi một request nhỏ không stream để kiểm tra base URL/key/model.
 
-## System prompt & tools của OpenCode
+## Connect provider (OAuth / API key)
 
-- `assets/opencode_system_prompt.txt`: system prompt **nguyên bản** của OpenCode v2.3.0
-  (có placeholder `{{MODEL_ID}}`, `{{DATE}}`, `{{CWD}}` được thay lúc chạy).
+Gõ `/connect` (hoặc nút **Connect** trong menu) để mở menu kết nối:
+
+| Provider | Cách đăng nhập | Ghi chú |
+| --- | --- | --- |
+| OpenAI · ChatGPT | device code | Đăng nhập tài khoản ChatGPT, dùng model Codex theo gói (kể cả Free). Không cần API key. |
+| OpenAI API key | API key | Gọi `https://api.openai.com/v1`. |
+| GitHub Copilot | device code | Tài khoản GitHub có Copilot (Free/Pro/Business). |
+| Google Gemini | API key | Endpoint OpenAI-compatible `https://generativelanguage.googleapis.com/v1beta/openai`. |
+| GitHub token | Personal Access Token | Dùng cho `git`/`gh` (push, pull, tạo repo). Không đổi model đang dùng. |
+
+- Device code: web hiện mã và link, bạn mở link, nhập mã, xong tự kết nối.
+- Token OAuth được tự làm mới và lưu trong `config.json` (đã gitignore).
+- Khi đã gắn GitHub token, tool `shell`/`bash` có `GITHUB_TOKEN` và `GH_TOKEN`,
+  `git push`/`git pull` qua HTTPS tự xác thực. Token không bị trả ra API công khai.
+- Với OpenAI ChatGPT (Codex), agent gọi Responses API `chatgpt.com/backend-api/codex`
+  và stream câu trả lời + tool call ngay khi nhận về.
+
+## System prompt & tools
+
+- `assets/system_prompt.txt`: system prompt mặc định cho coding agent (placeholder
+  `{{MODEL_NAME}}`, `{{MODEL_ID}}`, `{{DATE}}`, `{{CWD}}`, `{{IS_GIT}}` được thay lúc chạy).
 - `assets/opencode_tools.json`: **45 tool schema** được gộp từ các bản capture thật của
   `opencode2api` (41 tool OpenCode v2.3.0 + `patch` từ capture v2 + `bash`, `task`,
   `todowrite` từ capture v1): `shell`/`bash`, `read`, `write`, `edit`, `patch`,
   `glob`, `grep`, `webfetch`, `websearch`, `skill`, `subagent`/`task`, `todowrite`,
   `question`, `execute`, 24 tool `playwright_browser_*`, 4 tool `railway-machine_*`.
-- Một `<system-reminder>` được nối thêm để map các tool này sang implementation Python.
+- Một `<system-reminder>` được nối thêm để liệt kê tool đang có và cấu hình plugin/skill.
 
 Các tool browser/Railway sẽ được forward sang MCP server nếu bạn cấu hình; nếu không
 chúng trả về thông báo "unavailable" thay vì làm sai.
@@ -89,13 +108,14 @@ Nếu server có tool trùng tên `playwright_browser_*` hoặc `railway-machine
 
 - Mỗi session là một file JSON trong `./session/<id>.json`: messages, reasoning,
   tool calls/results, activity, token totals. Đổi tên/xoá file là xoá session.
-- Nút **+** → **Upload files** hoặc **Upload image**. File lưu trong `./uploads/<session>/`.
+- Nút **+** → **Upload files** hoặc **Upload image**. File lưu trong `./upload/<session>/`.
 - File text (< 200 KB) được nhúng vào message (tối đa 20k ký tự); file khác chỉ gửi
   đường dẫn cho tool `read`.
 - Ảnh (≤ 8 MB) được gửi cho model dạng `image_url` (`data:` base64), tự resize ở
   client nếu lớn, có thumbnail + xem full-size. Cần model hỗ trợ vision.
-- Gõ `/` trong ô nhập để mở menu lệnh: `/new`, `/clear`, `/settings`, `/model`,
-  `/tools`, `/usage`, `/help` + toàn bộ skill.
+- Gõ `/` trong ô nhập để mở menu lệnh: `/new`, `/clear`, `/connect`, `/settings`, `/model`,
+  `/tools`, `/usage`, `/todo`, `/help` + toàn bộ skill.
+- Tin nhắn của bạn hiện ngay khi gửi; câu trả lời của agent stream dần theo từng token.
 
 ## Giao diện
 
@@ -110,7 +130,9 @@ Nếu server có tool trùng tên `playwright_browser_*` hoặc `railway-machine
 `GET /api/config`, `POST /api/config`, `GET /api/models`, `POST /api/test`,
 `GET /api/sessions`, `POST /api/session/new`, `GET|DELETE /api/session/<id>`,
 `POST /api/chat` (SSE), `POST /api/upload`, `GET /api/tools`, `/api/skills`,
-`/api/plugins`, `/api/mcp`, `/api/commands`, `POST /api/reload`.
+`/api/plugins`, `/api/mcp`, `/api/commands`, `POST /api/reload`,
+`GET /api/connect/providers`, `GET /api/connect/status`, `POST /api/connect/device`,
+`POST /api/connect/apikey`, `POST /api/connect/disconnect`.
 
 ## Tests
 
@@ -122,9 +144,11 @@ python3 -m unittest discover -s tests -v
 ```
 
 Bao phủ: `store.py`, `skills.py`, `agent.py` (ThinkRouter, vòng lặp tool,
-HTTP 400 legacy repair, lỗi HTTP, huỷ giữa chừng, subagent), toàn bộ tool trong
-`tools.py` (gồm Code Mode qua Node.js), MCP stdio (gồm `notifications/initialized`),
-và API HTTP của `server.py` (SSE chat, upload, stop, session, models, test).
+HTTP 400 legacy repair, lỗi HTTP, huỷ giữa chừng, subagent, stream token trực tiếp,
+vòng lặp Responses API của Codex), `providers.py` (device code, refresh token,
+API key, GitHub token), toàn bộ tool trong `tools.py` (gồm Code Mode qua Node.js),
+MCP stdio (gồm `notifications/initialized`), và API HTTP của `server.py`
+(SSE chat, upload, stop, session, models, test, connect).
 
 ## Lưu ý Termux
 

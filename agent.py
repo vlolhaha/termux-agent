@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import queue
 import subprocess
 import threading
 import time
@@ -18,6 +19,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
+
+import providers
 
 
 class AgentCancelled(Exception):
@@ -120,15 +123,34 @@ class Agent:
         self.store = store
         self.registry = registry
         self.app_dir = Path(__file__).resolve().parent
+        # Optional callback set by the server to persist refreshed OAuth tokens.
+        self.on_config_change = None
 
     # --------------------------------------------------------------- settings
+    def _refresh_auth(self) -> None:
+        try:
+            changed = providers.ensure_fresh(self.config)
+        except providers.ProviderError as exc:
+            raise RuntimeError(str(exc)) from exc
+        if changed and callable(self.on_config_change):
+            try:
+                self.on_config_change()
+            except Exception:
+                pass
+
     def _base_url(self) -> str:
+        if providers.is_codex(self.config):
+            base = str(self.config.get("base_url") or providers.CODEX_BASE).strip().rstrip("/")
+            if base.endswith("/responses"):
+                base = base[:-len("/responses")].rstrip("/")
+            return base or providers.CODEX_BASE
         base = normalize_base_url(self.config.get("base_url"))
         if not base:
             raise RuntimeError("Chưa cấu hình OpenAI Base URL. Mở Settings và điền vào.")
         return base
 
     def _headers(self) -> Dict[str, str]:
+        self._refresh_auth()
         headers = {
             "Content-Type": "application/json",
             "Accept": "text/event-stream, application/json",
@@ -137,13 +159,16 @@ class Agent:
         key = str(self.config.get("api_key") or "").strip()
         if key:
             headers["Authorization"] = "Bearer " + key
+        headers.update(providers.provider_headers(self.config))
         extra = self.config.get("headers") or {}
         if isinstance(extra, dict):
             headers.update({str(k): str(v) for k, v in extra.items()})
         return headers
 
     def system_prompt(self) -> str:
-        path = self.app_dir / "assets" / "opencode_system_prompt.txt"
+        path = self.app_dir / "assets" / "system_prompt.txt"
+        if not path.is_file():
+            path = self.app_dir / "assets" / "opencode_system_prompt.txt"
         prompt = path.read_text(encoding="utf-8")
         cwd = str(self.config.get("cwd") or self.registry.workspace)
         is_git = "true" if (Path(cwd) / ".git").exists() else "false"
@@ -161,13 +186,19 @@ class Agent:
         if plugins:
             notes.append("Loaded plugins: " + ", ".join(
                 p.get("name", "?") for p in plugins if not p.get("error")))
+        tools = []
+        try:
+            for schema in self.registry.definitions():
+                name = (schema.get("function") or {}).get("name")
+                if name:
+                    tools.append(str(name))
+        except Exception:
+            tools = []
+        if tools:
+            notes.append("Tools available in this session: " + ", ".join(tools) + ".")
         notes.append(
-            "This agent is the Python/Termux build. Tools are exposed directly as OpenAI "
-            "function tools named e.g. shell, read, write, edit, glob, grep, webfetch, "
-            "websearch, execute (Node.js Code Mode), skill, subagent, question. Browser and "
-            "Railway tools are bridged through MCP servers when configured in ./mcp.json. "
-            "When using Code Mode, call tools directly (tools.shell({...})) or via "
-            "tools.opencode.shell({...}); both work."
+            "Call tools directly as function calls. In Code Mode (`execute`), the same tools "
+            "are available as `tools.<name>({...})`, for example `await tools.read({...})`."
         )
         extra = str(self.config.get("system_prompt_extra") or "").strip()
         if extra:
@@ -290,8 +321,14 @@ class Agent:
         return system + kept
 
     def stream_once(self, messages: List[Dict[str, Any]], use_tools: bool = True,
-                    cancel: Optional[threading.Event] = None) -> Dict[str, Any]:
-        """One LLM round trip. Returns aggregated text/reasoning/tool_calls/usage."""
+                    cancel: Optional[threading.Event] = None,
+                    emit: Optional[Any] = None) -> Dict[str, Any]:
+        """One LLM round trip. Returns aggregated text/reasoning/tool_calls/usage.
+
+        ``emit`` is called for every token/reasoning delta as soon as it arrives.
+        """
+        if providers.is_codex(self.config):
+            return self._stream_codex(messages, use_tools=use_tools, cancel=cancel, emit=emit)
         model = str(self.config.get("model") or "").strip()
         if not model:
             raise RuntimeError("Chưa cấu hình Model name. Mở Settings và điền vào.")
@@ -325,6 +362,14 @@ class Agent:
             "text": "", "reasoning": "", "tool_calls": [], "usage": {}, "finish_reason": None,
             "events": [], "legacy_repair": False,
         }
+
+        def push(event: Dict[str, Any]) -> None:
+            result["events"].append(event)
+            if emit is not None:
+                try:
+                    emit(event)
+                except Exception:
+                    pass
 
         # Retry HTTP 400 with progressively safer payloads. Old sessions saved by
         # earlier builds are the usual cause (tool-call turns without tool
@@ -403,7 +448,7 @@ class Agent:
                 explicit = delta.get("reasoning_content") or delta.get("reasoning")
                 if explicit:
                     result["reasoning"] += str(explicit)
-                    result["events"].append({"type": "reasoning", "delta": str(explicit)})
+                    push({"type": "reasoning", "delta": str(explicit)})
                 content = delta.get("content")
                 if content:
                     if isinstance(content, list):
@@ -415,10 +460,10 @@ class Agent:
                     normal, thought = router.feed(content)
                     if normal:
                         result["text"] += normal
-                        result["events"].append({"type": "token", "delta": normal})
+                        push({"type": "token", "delta": normal})
                     if thought:
                         result["reasoning"] += thought
-                        result["events"].append({"type": "reasoning", "delta": thought})
+                        push({"type": "reasoning", "delta": thought})
                 for tc in delta.get("tool_calls") or []:
                     idx = int(tc.get("index") or 0)
                     entry = calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
@@ -435,10 +480,10 @@ class Agent:
         tail_text, tail_thought = router.flush()
         if tail_text:
             result["text"] += tail_text
-            result["events"].append({"type": "token", "delta": tail_text})
+            push({"type": "token", "delta": tail_text})
         if tail_thought:
             result["reasoning"] += tail_thought
-            result["events"].append({"type": "reasoning", "delta": tail_thought})
+            push({"type": "reasoning", "delta": tail_thought})
         for idx in sorted(calls):
             entry = calls[idx]
             args = entry["arguments"]
@@ -451,6 +496,294 @@ class Agent:
                 "name": entry["name"],
                 "arguments": parsed,
             })
+        return result
+
+    # ------------------------------------------------- Codex / Responses API
+    @staticmethod
+    def _codex_input(messages: List[Dict[str, Any]]) -> tuple[str, List[Dict[str, Any]]]:
+        """Convert chat-completion messages to a Responses API input list."""
+        instructions: List[str] = []
+        items: List[Dict[str, Any]] = []
+        for msg in messages or []:
+            if not isinstance(msg, dict):
+                continue
+            role = msg.get("role")
+            content = msg.get("content")
+            if role == "system":
+                text = str(content or "").strip()
+                if text:
+                    instructions.append(text)
+                continue
+            if role == "user":
+                parts: List[Dict[str, Any]] = []
+                if isinstance(content, list):
+                    for part in content:
+                        if not isinstance(part, dict):
+                            continue
+                        if part.get("type") == "text":
+                            parts.append({"type": "input_text", "text": str(part.get("text") or "")})
+                        elif part.get("type") == "image_url":
+                            url = (part.get("image_url") or {}).get("url") if isinstance(part.get("image_url"), dict) else None
+                            if url:
+                                parts.append({"type": "input_image", "image_url": str(url)})
+                elif content:
+                    parts.append({"type": "input_text", "text": str(content)})
+                if parts:
+                    items.append({"type": "message", "role": "user", "content": parts})
+                continue
+            if role == "assistant":
+                if isinstance(content, list):
+                    content = " ".join(str(p.get("text") or "") for p in content if isinstance(p, dict))
+                text = str(content or "")
+                if text.strip():
+                    items.append({
+                        "type": "message", "role": "assistant",
+                        "content": [{"type": "output_text", "text": text}],
+                    })
+                for call in msg.get("tool_calls") or []:
+                    if not isinstance(call, dict):
+                        continue
+                    fn = call.get("function") if isinstance(call.get("function"), dict) else {}
+                    name = fn.get("name") or call.get("name") or ""
+                    args = fn.get("arguments")
+                    if args is None:
+                        args = call.get("arguments")
+                    if not isinstance(args, str):
+                        args = json.dumps(args if args is not None else {}, ensure_ascii=False)
+                    call_id = str(call.get("id") or "")
+                    if name and call_id:
+                        items.append({"type": "function_call", "call_id": call_id,
+                                      "name": str(name), "arguments": args})
+                continue
+            if role == "tool":
+                items.append({"type": "function_call_output",
+                              "call_id": str(msg.get("tool_call_id") or ""),
+                              "output": str(content or "")})
+        return "\n\n".join(instructions), items
+
+    @staticmethod
+    def _codex_tools(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        out: List[Dict[str, Any]] = []
+        for tool in tools or []:
+            fn = tool.get("function") if isinstance(tool, dict) else None
+            if not isinstance(fn, dict) or not fn.get("name"):
+                continue
+            out.append({
+                "type": "function",
+                "name": str(fn["name"]),
+                "description": str(fn.get("description") or ""),
+                "parameters": fn.get("parameters") or {"type": "object", "properties": {}},
+                "strict": False,
+            })
+        return out
+
+    @staticmethod
+    def _codex_usage(usage: Any) -> Dict[str, int]:
+        if not isinstance(usage, dict) or not usage:
+            return {}
+        prompt = usage.get("input_tokens", usage.get("prompt_tokens", 0)) or 0
+        completion = usage.get("output_tokens", usage.get("completion_tokens", 0)) or 0
+        total = usage.get("total_tokens") or (int(prompt) + int(completion))
+        try:
+            return {"prompt_tokens": int(prompt), "completion_tokens": int(completion),
+                    "total_tokens": int(total)}
+        except (TypeError, ValueError):
+            return {}
+
+    def _post_codex(self, payload: Dict[str, Any], timeout: int = 300):
+        url = self._base_url() + "/responses"
+        req = urllib.request.Request(
+            url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers=self._headers(), method="POST",
+        )
+        return urllib.request.urlopen(req, timeout=timeout)
+
+    def _stream_codex(self, messages: List[Dict[str, Any]], use_tools: bool = True,
+                      cancel: Optional[threading.Event] = None,
+                      emit: Optional[Any] = None) -> Dict[str, Any]:
+        """One Codex round trip over the Responses API streaming endpoint."""
+        model = str(self.config.get("model") or "").strip()
+        if not model:
+            raise RuntimeError("Chưa cấu hình Model name. Mở Settings và điền vào.")
+        self._refresh_auth()
+        instructions, items = self._codex_input(messages)
+        payload: Dict[str, Any] = {
+            "model": model,
+            "instructions": instructions or "You are a helpful coding assistant.",
+            "input": items,
+            "stream": True,
+            "store": False,
+            "tool_choice": "auto",
+            "parallel_tool_calls": False,
+            "include": ["reasoning.encrypted_content"],
+        }
+        effort = str(self.config.get("reasoning_effort") or "medium").strip().lower()
+        if effort in ("minimal", "low", "medium", "high", "xhigh"):
+            payload["reasoning"] = {"effort": effort, "summary": "auto"}
+        if use_tools:
+            tools = self._codex_tools(self.registry.definitions())
+            if tools:
+                payload["tools"] = tools
+
+        result: Dict[str, Any] = {
+            "text": "", "reasoning": "", "tool_calls": [], "usage": {},
+            "finish_reason": None, "events": [], "legacy_repair": False,
+        }
+
+        def push(event: Dict[str, Any]) -> None:
+            result["events"].append(event)
+            if emit is not None:
+                try:
+                    emit(event)
+                except Exception:
+                    pass
+
+        def send() -> Any:
+            try:
+                return self._post_codex(payload)
+            except urllib.error.HTTPError as exc:
+                body = exc.read().decode("utf-8", "replace")
+                raise RuntimeError(self._http_error(exc, body)) from exc
+            except urllib.error.URLError as exc:
+                raise RuntimeError(f"Không kết nối được tới API: {exc.reason}") from exc
+
+        try:
+            resp = send()
+        except RuntimeError as first_error:
+            oauth = self.config.get("oauth") if isinstance(self.config.get("oauth"), dict) else {}
+            # An expired access token may still look valid locally: refresh once on 401.
+            if "HTTP 401" in str(first_error) and oauth.get("refresh_token"):
+                oauth["expires_at"] = 0
+                try:
+                    self._refresh_auth()
+                    resp = send()
+                except RuntimeError:
+                    raise first_error
+                except providers.ProviderError as exc:
+                    raise RuntimeError(str(exc)) from exc
+            else:
+                raise
+
+        calls: Dict[str, Dict[str, Any]] = {}
+        order: List[str] = []
+        fallback_text: List[str] = []
+
+        def add_call(key: str, item: Dict[str, Any]) -> Dict[str, Any]:
+            if key not in calls:
+                calls[key] = {"id": str(item.get("call_id") or key), "name": "", "arguments": ""}
+                order.append(key)
+            entry = calls[key]
+            if item.get("call_id"):
+                entry["id"] = str(item["call_id"])
+            if item.get("name"):
+                entry["name"] = str(item["name"])
+            if item.get("arguments") not in (None, ""):
+                entry["arguments"] = str(item["arguments"])
+            return entry
+
+        def collect_output(output: Any) -> None:
+            for item in output or []:
+                if not isinstance(item, dict):
+                    continue
+                kind = item.get("type")
+                if kind == "function_call":
+                    key = str(item.get("id") or item.get("call_id") or len(order))
+                    add_call(key, item)
+                elif kind == "message":
+                    for part in item.get("content") or []:
+                        if isinstance(part, dict) and part.get("type") in ("output_text", "text"):
+                            fallback_text.append(str(part.get("text") or ""))
+
+        if cancel is not None:
+            cancel.response = resp
+        try:
+            with resp:
+                content_type = resp.headers.get("Content-Type", "")
+                if "text/event-stream" not in content_type:
+                    raw = resp.read().decode("utf-8", "replace")
+                    try:
+                        single = json.loads(raw)
+                    except ValueError as exc:
+                        raise RuntimeError("Codex API trả về dữ liệu không phải SSE: " + raw[:500]) from exc
+                    chunks: Iterator[Dict[str, Any]] = iter([single])
+                else:
+                    chunks = self._iter_sse(resp, cancel=cancel)
+                for event in chunks:
+                    if not isinstance(event, dict):
+                        continue
+                    etype = str(event.get("type") or "")
+                    if etype == "response.output_text.delta":
+                        delta = str(event.get("delta") or "")
+                        if delta:
+                            result["text"] += delta
+                            push({"type": "token", "delta": delta})
+                    elif etype in ("response.reasoning_summary_text.delta",
+                                   "response.reasoning_text.delta", "response.reasoning.delta"):
+                        delta = str(event.get("delta") or "")
+                        if delta:
+                            result["reasoning"] += delta
+                            push({"type": "reasoning", "delta": delta})
+                    elif etype == "response.output_item.added":
+                        item = event.get("item") or {}
+                        if isinstance(item, dict) and item.get("type") == "function_call":
+                            key = str(item.get("id") or item.get("call_id") or f"idx{event.get('output_index', len(order))}")
+                            add_call(key, item)
+                    elif etype == "response.function_call_arguments.delta":
+                        key = str(event.get("item_id") or event.get("call_id") or "")
+                        entry = calls.get(key)
+                        if entry is not None:
+                            entry["arguments"] += str(event.get("delta") or "")
+                    elif etype == "response.output_item.done":
+                        item = event.get("item") or {}
+                        if isinstance(item, dict) and item.get("type") == "function_call":
+                            key = str(item.get("id") or item.get("call_id") or f"idx{event.get('output_index', len(order))}")
+                            entry = add_call(key, item)
+                            if item.get("call_id"):
+                                entry["id"] = str(item["call_id"])
+                            if item.get("arguments") not in (None, ""):
+                                entry["arguments"] = str(item["arguments"])
+                        else:
+                            collect_output([item])
+                    elif etype == "response.completed":
+                        response = event.get("response") or {}
+                        usage = self._codex_usage(response.get("usage"))
+                        if usage:
+                            result["usage"] = usage
+                        collect_output(response.get("output"))
+                    elif etype in ("response.failed", "error"):
+                        err = event.get("error") or (event.get("response") or {}).get("error") or {}
+                        if isinstance(err, dict):
+                            message = err.get("message") or err.get("code") or "request failed"
+                        else:
+                            message = str(err) or str(event.get("message") or "request failed")
+                        raise RuntimeError("Codex API: " + str(message)[:1500])
+        finally:
+            if cancel is not None:
+                cancel.response = None
+
+        if not result["text"] and not order and fallback_text:
+            text = "".join(fallback_text).strip()
+            if text:
+                result["text"] = text
+                push({"type": "token", "delta": text})
+
+        for key in order:
+            entry = calls[key]
+            if not entry["name"]:
+                continue
+            raw_args = entry["arguments"]
+            try:
+                parsed = json.loads(raw_args) if raw_args else {}
+            except ValueError:
+                parsed = {}
+            if not isinstance(parsed, dict):
+                parsed = {}
+            result["tool_calls"].append({
+                "id": entry["id"] or f"call_{key}_{int(time.time() * 1000)}",
+                "name": entry["name"],
+                "arguments": parsed,
+            })
+        result["finish_reason"] = "tool_calls" if result["tool_calls"] else "stop"
         return result
 
     @staticmethod
@@ -508,6 +841,35 @@ class Agent:
                                            if r.get("id") not in pending_ids]
                 break
 
+    def _stream_turn(self, messages: List[Dict[str, Any]],
+                     cancel: Optional[threading.Event] = None) -> Iterator[tuple[str, Any]]:
+        """Run one LLM round trip in a worker thread and yield its events live."""
+        events: "queue.Queue" = queue.Queue()
+        holder: Dict[str, Any] = {}
+
+        def emit(event: Dict[str, Any]) -> None:
+            events.put(("event", event))
+
+        def work() -> None:
+            try:
+                holder["turn"] = self.stream_once(messages, use_tools=True, cancel=cancel, emit=emit)
+            except BaseException as exc:  # re-raised in the generator below
+                holder["error"] = exc
+            finally:
+                events.put(("turn", None))
+
+        worker = threading.Thread(target=work, daemon=True)
+        worker.start()
+        while True:
+            kind, payload = events.get()
+            if kind == "turn":
+                break
+            yield kind, payload
+        worker.join(timeout=5)
+        if "error" in holder:
+            raise holder["error"]
+        yield "result", holder.get("turn") or {}
+
     def run(self, session: Dict[str, Any], text: str,
             attachments: Optional[List[Dict[str, Any]]] = None,
             cancel: Optional[threading.Event] = None) -> Iterator[Dict[str, Any]]:
@@ -543,7 +905,16 @@ class Agent:
                 status_text = "Đang suy nghĩ…" if iteration == 0 else f"Đang chạy tool (vòng {used_iteration})…"
                 self.store.append_activity(session, {"type": "status", "text": status_text})
                 yield {"type": "status", "text": status_text}
-                turn = self.stream_once(messages, use_tools=True, cancel=cancel)
+                turn: Dict[str, Any] = {}
+                for kind, payload in self._stream_turn(messages, cancel=cancel):
+                    if kind == "event":
+                        if stopped():
+                            raise AgentCancelled()
+                        yield payload
+                    else:
+                        turn = payload
+                if stopped():
+                    raise AgentCancelled()
                 if turn.get("usage"):
                     last_usage = turn["usage"]
                     self.store.add_usage(session, turn["usage"])
@@ -556,12 +927,6 @@ class Agent:
                     })
                     yield {"type": "status", "text": "Đã chuyển phiên cũ sang định dạng tương thích"}
                     self.store.save(session)
-                for event in turn["events"]:
-                    if stopped():
-                        raise AgentCancelled()
-                    yield event
-                if stopped():
-                    raise AgentCancelled()
                 calls = turn["tool_calls"]
                 assistant: Dict[str, Any] = {
                     "role": "assistant",

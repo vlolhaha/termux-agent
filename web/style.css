@@ -356,6 +356,24 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .list-row .row-error { color: var(--red); font-size: 12px; margin-top: 5px; white-space: pre-wrap; }
 .pill { font-size: 10.5px; border: 1px solid var(--border); border-radius: 20px; padding: 1px 7px; color: var(--muted); }
 .empty-note { color: var(--muted); text-align: center; padding: 26px 10px; font-size: 13px; }
+.provider-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.provider-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.provider-info { min-width: 0; }
+.provider-info .row-title { font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.provider-info .row-meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; line-height: 1.45; }
+.provider-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.provider-actions button { white-space: nowrap; }
+.provider-extra { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.provider-extra .row-meta { color: var(--muted); font-size: 12.5px; }
+.provider-extra .row-error { color: var(--red); font-size: 12px; white-space: pre-wrap; }
+.provider-extra a { color: var(--text); font-size: 13px; }
+.device-box { border: 1px dashed var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.device-code { font-family: ui-monospace, monospace; font-size: 28px; font-weight: 700; letter-spacing: .12em; text-align: center; padding: 6px 0; user-select: all; }
+.connect-actions { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 520px) {
+  .provider-head { flex-direction: column; }
+  .provider-actions { width: 100%; }
+}
 
 /* ----------------------------------------------------------------- drawer */
 .drawer {
