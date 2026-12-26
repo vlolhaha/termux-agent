@@ -125,6 +125,22 @@ class Agent:
         self.app_dir = Path(__file__).resolve().parent
         # Optional callback set by the server to persist refreshed OAuth tokens.
         self.on_config_change = None
+        # Cancel events for running subagents, keyed by child session id.
+        self._subagent_cancels: Dict[str, threading.Event] = {}
+
+    def cancel_subagent(self, sid: str) -> bool:
+        """Stop one running subagent without stopping its parent."""
+        event = self._subagent_cancels.get(sid)
+        if event is None:
+            return False
+        event.set()
+        response = getattr(event, "response", None)
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                pass
+        return True
 
     # --------------------------------------------------------------- settings
     def _refresh_auth(self) -> None:
@@ -1141,6 +1157,11 @@ class Agent:
             if parent.get("id"):
                 child["parent_id"] = parent["id"]
             self.store.save(child)
+        child["subagent"] = {**dict(child.get("subagent") or {}), "type": agent_kind,
+                             "description": description, "status": "running"}
+        if parent.get("id") and not child.get("parent_id"):
+            child["parent_id"] = parent["id"]
+        self.store.save(child)
 
         cfg = dict(self.config)
         if model:
@@ -1163,6 +1184,20 @@ class Agent:
         child_registry.agent = child_agent
         child_id = str(child["id"])
 
+        # Each child gets its own cancel event so the UI can stop one subagent
+        # and a stopped parent still stops all of its children.
+        child_cancel = threading.Event()
+        self._subagent_cancels[child_id] = child_cancel
+        finished = threading.Event()
+        if cancel is not None:
+            def relay() -> None:
+                while not finished.is_set() and not child_cancel.is_set():
+                    if cancel.is_set():
+                        child_cancel.set()
+                        return
+                    time.sleep(0.1)
+            threading.Thread(target=relay, daemon=True).start()
+
         def child_emit(kind: str, data: Dict[str, Any]) -> None:
             if not emit:
                 return
@@ -1176,8 +1211,9 @@ class Agent:
             emit(kind, payload)
 
         result_text = ""
+        failed = False
         try:
-            for event in child_agent.run(child, prompt, cancel=cancel):
+            for event in child_agent.run(child, prompt, cancel=child_cancel):
                 etype = event.get("type")
                 if etype == "done":
                     message = event.get("message") or {}
@@ -1186,9 +1222,21 @@ class Agent:
                 elif etype in ("tool_start", "tool_end", "status", "todos", "question"):
                     child_emit(etype, event)
                 elif etype == "error":
+                    failed = True
                     result_text = str(event.get("message") or "subagent failed")
         except Exception as exc:
+            failed = True
             result_text = f"subagent failed: {type(exc).__name__}: {exc}"
+        finally:
+            finished.set()
+            self._subagent_cancels.pop(child_id, None)
+            info = dict(child.get("subagent") or {})
+            info["status"] = "stopped" if child_cancel.is_set() else ("error" if failed else "done")
+            child["subagent"] = info
+            try:
+                self.store.save(child)
+            except Exception:
+                pass
 
         if not result_text.strip():
             for message in reversed(child.get("messages") or []):
@@ -1196,5 +1244,5 @@ class Agent:
                     result_text = str(message["content"])
                     break
         if not result_text.strip():
-            result_text = "(subagent stopped)" if cancel is not None and cancel.is_set() else "(no output from subagent)"
+            result_text = "(subagent stopped)" if child_cancel.is_set() else "(no output from subagent)"
         return result_text, child_id

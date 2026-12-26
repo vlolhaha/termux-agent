@@ -45,6 +45,7 @@
   <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></symbol>
   <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 4h4v3a2 2 0 1 0 2 2h3v4h-3a2 2 0 1 0-2 2v3h-4v-3a2 2 0 1 0-2-2H5v-4h3a2 2 0 1 0 2-2V4Z"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9" r="2"/><path d="M15.5 20a5 5 0 0 1 5.5-4.9"/></symbol>
 </svg>
 
 <div class="app" id="app">
@@ -74,6 +75,7 @@
       </div>
       <div class="topbar-right">
         <button class="token-badge" id="tokenBadge" title="Token usage"><svg><use href="#i-bolt"/></svg><span id="tokenText">0 tokens</span></button>
+        <button class="icon-btn" id="agentsBtn" title="Subagents"><svg><use href="#i-agents"/></svg><span class="count-badge hidden" id="agentsCount">0</span></button>
         <button class="icon-btn" id="statsBtn" title="Token stats"><svg><use href="#i-activity"/></svg></button>
         <button class="icon-btn" id="activityBtn" title="Activity"><svg><use href="#i-activity"/></svg></button>
         <button class="icon-btn" id="themeBtn" title="Toggle theme"><svg><use href="#i-moon"/></svg></button>
@@ -372,6 +374,26 @@
     <button data-mode="current" data-i18n="statsCurrent">Current chat</button>
   </div>
   <div class="modal-body" id="statsBody"></div>
+</section>
+
+<section class="modal modal-wide hidden" id="subagentsModal">
+  <div class="modal-head">
+    <h2 id="subagentsTitle">Subagents</h2>
+    <div class="btn-row">
+      <button class="mini-btn" id="refreshSubagents">Reload</button>
+      <button class="icon-btn" data-close="subagentsModal"><svg><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+  <div class="modal-body" id="subagentsBody"></div>
+</section>
+
+<section class="modal modal-wide hidden" id="subagentViewModal">
+  <div class="modal-head">
+    <h2 id="subagentViewTitle">Subagent</h2>
+    <button class="icon-btn" data-close="subagentViewModal"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="subagent-view-meta" id="subagentViewMeta"></div>
+  <div class="modal-body" id="subagentViewBody"></div>
 </section>
 
 <section class="modal hidden" id="toolsModal">

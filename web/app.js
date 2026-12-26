@@ -46,6 +46,7 @@
       loginBrowser: 'Đăng nhập bằng trình duyệt', loginDevice: 'Dùng mã thiết bị', connect: 'Kết nối', disconnect: 'Ngắt',
       connected: 'đang dùng', load: 'Đang tải…', current: 'hiện tại', use: 'Dùng', edit: 'Sửa', del: 'Xoá',
       add: 'Thêm', save: 'Lưu', cancel: 'Huỷ', close: 'Đóng',
+      subagents: 'Subagent', view: 'Xem', stop: 'Dừng', retry: 'Tải lại',
     },
     en: {
       newChat: 'New chat', searchChats: 'Search chats', yourChats: 'Your chats',
@@ -81,6 +82,7 @@
       loginBrowser: 'Sign in with browser', loginDevice: 'Use device code', connect: 'Connect', disconnect: 'Disconnect',
       connected: 'active', load: 'Loading…', current: 'current', use: 'Use', edit: 'Edit', del: 'Delete',
       add: 'Add', save: 'Save', cancel: 'Cancel', close: 'Close',
+      subagents: 'Subagents', view: 'View', stop: 'Stop', retry: 'Reload',
     },
   };
   function t(key, fallback = '') {
@@ -160,6 +162,7 @@
     live: null, liveRaw: '', liveThought: '', toolCards: new Map(),
     currentToolsTab: 'tools', languages: [], modelGroups: [], pickerMode: 'chat',
     thinkingCb: null, settingsTab: 'general', statsMode: 'all',
+    subagents: [], subagentsSig: '', subagentTimer: null, agentsPollTimer: null,
   };
 
   /* ------------------------------------------------------------------ API */
@@ -325,6 +328,8 @@
     } catch (_) { /* keep cached list */ }
     renderMessages();
     renderSessionList();
+    refreshAgentsBadge();
+    if (!$('#subagentsModal').classList.contains('hidden')) loadSubagents();
     closeSidebarOnMobile();
   }
 
@@ -533,10 +538,12 @@
       updateSendButton();
       live.querySelector('.md')?.classList.remove('cursor');
       live.querySelector('.live-status')?.remove();
+      stopAgentsPoll();
       // Switching chats mid-run must not pull the old conversation back into view.
       if (state.session?.id === sessionId) await loadSession(sessionId);
       else await loadSessions().catch(() => {});
       scrollBottom(true);
+      if (!$('#subagentsModal').classList.contains('hidden')) loadSubagents();
     }
   }
 
@@ -605,6 +612,10 @@
         state.toolCards.set(data.id, card);
         setPhase(live, 'tool', (state.config.ui_lang === 'en' ? 'Running tool: ' : 'Đang chạy tool: ') + (data.name || ''));
         pushActivity({ type: 'tool_start', name: data.name, label: data.label, ts: Date.now() / 1000 });
+        if (/subagent|task/i.test(String(data.name || ''))) {
+          startAgentsPoll();
+          setTimeout(refreshAgentsBadge, 300);
+        }
         scrollBottom();
         break;
       }
@@ -1679,6 +1690,162 @@
     } catch (err) { body.innerHTML = `<div class="empty-note">${esc(err.message)}</div>`; }
   }
 
+  /* -------------------------------------------------------------- subagents */
+  function subagentStatusLabel(status) {
+    const en = state.config.ui_lang === 'en';
+    return {
+      running: en ? 'running' : 'đang chạy', done: en ? 'done' : 'xong',
+      error: en ? 'error' : 'lỗi', stopped: en ? 'stopped' : 'đã dừng',
+    }[status] || status;
+  }
+
+  async function fetchSubagents() {
+    if (!state.session) { state.subagents = []; return []; }
+    const res = await api('/api/subagents?session_id=' + encodeURIComponent(state.session.id));
+    state.subagents = res.subagents || [];
+    return state.subagents;
+  }
+
+  function updateAgentsBadge() {
+    const badge = $('#agentsCount');
+    if (!badge) return;
+    const count = state.subagents.length;
+    badge.textContent = String(count);
+    badge.classList.toggle('hidden', !count);
+  }
+
+  async function refreshAgentsBadge() {
+    try { await fetchSubagents(); } catch (_) { return; }
+    updateAgentsBadge();
+    if (!$('#subagentsModal').classList.contains('hidden')) renderSubagents();
+  }
+
+  function startAgentsPoll() {
+    if (state.agentsPollTimer) return;
+    state.agentsPollTimer = setInterval(() => {
+      if (!state.busy) { stopAgentsPoll(); return; }
+      refreshAgentsBadge();
+    }, 2000);
+  }
+
+  function stopAgentsPoll() {
+    if (state.agentsPollTimer) { clearInterval(state.agentsPollTimer); state.agentsPollTimer = null; }
+  }
+
+  function openSubagents() {
+    openModal('subagentsModal');
+    loadSubagents();
+    if (state.subagentTimer) clearInterval(state.subagentTimer);
+    state.subagentTimer = setInterval(() => {
+      if ($('#subagentsModal').classList.contains('hidden')) {
+        clearInterval(state.subagentTimer); state.subagentTimer = null; return;
+      }
+      loadSubagents();
+    }, 2000);
+  }
+
+  async function loadSubagents() {
+    const body = $('#subagentsBody');
+    const en = state.config.ui_lang === 'en';
+    $('#subagentsTitle').textContent = t('subagents');
+    $('#refreshSubagents').textContent = t('retry');
+    if (!state.session) { body.innerHTML = `<div class="empty-note">${en ? 'No chat selected' : 'Chưa chọn chat'}</div>`; return; }
+    try { await fetchSubagents(); } catch (err) { body.innerHTML = `<div class="row-error">${esc(err.message)}</div>`; return; }
+    updateAgentsBadge();
+    renderSubagents();
+  }
+
+  function renderSubagents() {
+    const body = $('#subagentsBody');
+    const en = state.config.ui_lang === 'en';
+    const subs = state.subagents || [];
+    const sig = JSON.stringify(subs.map((s) => [s.id, s.status, s.message_count, (s.totals || {}).total_tokens]));
+    if (sig === state.subagentsSig && body.children.length) return;
+    state.subagentsSig = sig;
+    if (!subs.length) {
+      body.innerHTML = `<div class="empty-note">${en ? 'No subagents in this chat yet. The agent creates one with the subagent/task tool.' : 'Phiên này chưa có subagent. Agent tạo subagent bằng tool subagent/task.'}</div>`;
+      return;
+    }
+    body.innerHTML = subs.map((s) => `
+      <div class="subagent-row" data-sub="${esc(s.id)}">
+        <div class="subagent-main">
+          <div class="subagent-title">${icon('agents')}<span class="subagent-type">${esc(s.type)}</span>
+            <span class="pill status-${esc(s.status)}">${esc(subagentStatusLabel(s.status))}</span></div>
+          <div class="subagent-desc">${esc(s.description || s.title || '')}</div>
+          <div class="row-meta">${fmtNum((s.totals || {}).total_tokens || 0)} tok · ${s.message_count || 0} msg${s.summary ? ' · ' + esc(s.summary.slice(0, 120)) : ''}</div>
+        </div>
+        <div class="btn-row">
+          <button class="mini-btn" data-act="view">${esc(t('view'))}</button>
+          ${s.status === 'running' ? `<button class="mini-btn" data-act="stop">${esc(t('stop'))}</button>` : ''}
+          <button class="mini-btn danger" data-act="delete">${esc(t('del'))}</button>
+        </div>
+      </div>`).join('');
+    body.querySelectorAll('.subagent-row').forEach((row) => {
+      const id = row.dataset.sub;
+      row.querySelectorAll('[data-act]').forEach((btn) => btn.addEventListener('click', () => subagentAction(btn.dataset.act, id)));
+    });
+  }
+
+  async function subagentAction(act, id) {
+    const en = state.config.ui_lang === 'en';
+    if (act === 'view') return openSubagentView(id);
+    if (act === 'stop') {
+      await fetch('/api/stop', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: id }),
+      }).catch(() => {});
+      toast(en ? 'Stopping subagent…' : 'Đang dừng subagent…');
+      setTimeout(loadSubagents, 500);
+      return;
+    }
+    if (act === 'delete') {
+      if (!confirm(en ? 'Delete this subagent and its history?' : 'Xoá subagent và lịch sử của nó?')) return;
+      try { await api('/api/session/' + id, { method: 'DELETE' }); } catch (err) { toast('Error: ' + err.message); return; }
+      toast(en ? 'Deleted subagent' : 'Đã xoá subagent');
+      loadSubagents();
+    }
+  }
+
+  async function openSubagentView(id) {
+    let data;
+    try { data = await api('/api/session/' + id); } catch (err) { toast('Error: ' + err.message); return; }
+    const session = data.session || {};
+    const info = session.subagent || {};
+    const en = state.config.ui_lang === 'en';
+    const running = info.status === 'running' || state.subagents.some((s) => s.id === id && s.status === 'running');
+    $('#subagentViewTitle').textContent = `[${info.type || 'subagent'}] ${info.description || session.title || ''}`;
+    const meta = $('#subagentViewMeta');
+    meta.innerHTML = `
+      <span class="pill status-${esc(running ? 'running' : (info.status || 'done'))}">${esc(subagentStatusLabel(running ? 'running' : (info.status || 'done')))}</span>
+      <span class="row-meta">${fmtNum((session.totals || {}).total_tokens || 0)} tok · ${(session.messages || []).length} msg${session.model ? ' · ' + esc(session.model) : ''}</span>
+      <span style="flex:1"></span>
+      ${running ? `<button class="mini-btn" id="subagentViewStop">${esc(t('stop'))}</button>` : ''}
+      <button class="mini-btn" id="subagentViewRefresh">${esc(t('retry'))}</button>
+      <button class="mini-btn danger" id="subagentViewDelete">${esc(t('del'))}</button>`;
+    $('#subagentViewStop')?.addEventListener('click', async () => {
+      await fetch('/api/stop', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: id }),
+      }).catch(() => {});
+      toast(en ? 'Stopping subagent…' : 'Đang dừng subagent…');
+      setTimeout(() => openSubagentView(id), 600);
+    });
+    $('#subagentViewRefresh').addEventListener('click', () => openSubagentView(id));
+    $('#subagentViewDelete').addEventListener('click', async () => {
+      if (!confirm(en ? 'Delete this subagent and its history?' : 'Xoá subagent và lịch sử của nó?')) return;
+      try { await api('/api/session/' + id, { method: 'DELETE' }); } catch (err) { toast('Error: ' + err.message); return; }
+      closeModals();
+      toast(en ? 'Deleted subagent' : 'Đã xoá subagent');
+      refreshAgentsBadge();
+    });
+    const body = $('#subagentViewBody');
+    body.innerHTML = '';
+    const messages = session.messages || [];
+    if (!messages.length) body.innerHTML = `<div class="empty-note">${en ? 'No messages yet.' : 'Chưa có tin nhắn.'}</div>`;
+    else messages.forEach((m) => body.appendChild(renderStoredMessage(m)));
+    openModal('subagentViewModal');
+  }
+
   /* --------------------------------------------------------------- modals */
   function openModal(id) {
     closeModals();
@@ -1687,7 +1854,9 @@
   }
   function closeModals() {
     stopConnectPoll();
-    ['settingsModal', 'toolsModal', 'connectModal', 'modelPickerModal', 'thinkingModal', 'statsModal']
+    if (state.subagentTimer) { clearInterval(state.subagentTimer); state.subagentTimer = null; }
+    ['settingsModal', 'toolsModal', 'connectModal', 'modelPickerModal', 'thinkingModal', 'statsModal',
+      'subagentsModal', 'subagentViewModal']
       .forEach((id) => $('#' + id)?.classList.add('hidden'));
     $('#backdrop').classList.add('hidden');
     $('#activityDrawer').classList.add('hidden');
@@ -1793,6 +1962,8 @@
     $('#jumpLatest').addEventListener('click', jumpToLatest);
     $('#scroll').addEventListener('scroll', updateJumpButton);
     $('#statsBtn').addEventListener('click', openStats);
+    $('#agentsBtn').addEventListener('click', openSubagents);
+    $('#refreshSubagents').addEventListener('click', loadSubagents);
     $$('#statsTabs button').forEach((btn) => btn.addEventListener('click', () => {
       state.statsMode = btn.dataset.mode;
       $$('#statsTabs button').forEach((b) => b.classList.toggle('active', b === btn));

@@ -109,7 +109,8 @@ class AppState:
         with self._cancel_lock:
             event = self._cancels.get(sid)
         if not event:
-            return False
+            # Subagents run under their own cancel event.
+            return self.agent.cancel_subagent(sid)
         event.set()
         # Unblock a stream that is waiting for the next LLM token.
         response = getattr(event, "response", None)
@@ -595,6 +596,14 @@ class Handler(BaseHTTPRequestHandler):
             if not session:
                 return self._error("Session not found", 404)
             return self._json({"ok": True, "session": session})
+        if route == "/api/subagents":
+            sid = self._query().get("session_id", "")
+            subs = state.store.list_subagents(sid) if sid else []
+            running = getattr(state.agent, "_subagent_cancels", {})
+            for sub in subs:
+                if sub.get("id") in running:
+                    sub["status"] = "running"
+            return self._json({"ok": True, "subagents": subs})
         if route == "/api/tools":
             tools = state.registry.definitions()
             return self._json({
@@ -1274,9 +1283,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache, no-transform")
         self.send_header("Connection", "close")
+        # Chunked framing makes proxies pass every SSE event through at once.
+        self.send_header("Transfer-Encoding", "chunked")
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
         self.close_connection = True
+
+        def write_event(name: str, payload: str) -> None:
+            frame = ("event: " + name + "\n" + "data: " + payload + "\n\n").encode("utf-8")
+            self.wfile.write(f"{len(frame):x}\r\n".encode("ascii") + frame + b"\r\n")
+            self.wfile.flush()
+
         try:
             try:
                 for event in self.state.agent.run(session, text, attachments, cancel=cancel):
@@ -1284,9 +1301,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     payload = json.dumps(event, ensure_ascii=False)
                     try:
-                        self.wfile.write(("event: " + str(event.get("type", "message")) + "\n" +
-                                          "data: " + payload + "\n\n").encode("utf-8"))
-                        self.wfile.flush()
+                        write_event(str(event.get("type", "message")), payload)
                     except (BrokenPipeError, ConnectionResetError):
                         cancel.set()
                         break
@@ -1295,12 +1310,15 @@ class Handler(BaseHTTPRequestHandler):
                 # instead of writing a second JSON response.
                 traceback.print_exc()
                 try:
-                    payload = json.dumps({"type": "error", "message": f"Server error: {exc}"},
-                                         ensure_ascii=False)
-                    self.wfile.write(("event: error\ndata: " + payload + "\n\n").encode("utf-8"))
-                    self.wfile.flush()
+                    write_event("error", json.dumps({"type": "error", "message": f"Server error: {exc}"},
+                                                    ensure_ascii=False))
                 except Exception:
                     pass
+            try:
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+            except Exception:
+                pass
         finally:
             self.state.end_cancel(sid, cancel)
 

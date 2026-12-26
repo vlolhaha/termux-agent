@@ -103,6 +103,49 @@ class SessionStore:
         out.sort(key=lambda x: x.get("updated_at", 0), reverse=True)
         return out[:limit]
 
+    def list_subagents(self, parent_id: str) -> List[Dict[str, Any]]:
+        """List the child sessions created by one parent session."""
+        out: List[Dict[str, Any]] = []
+        if not parent_id:
+            return out
+        for path in self.root.glob("*.json"):
+            try:
+                with path.open("r", encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (ValueError, OSError):
+                continue
+            if not isinstance(data, dict) or data.get("parent_id") != parent_id:
+                continue
+            if not (data.get("subagent") or data.get("parent_id")):
+                continue
+            info = data.get("subagent") if isinstance(data.get("subagent"), dict) else {}
+            summary = ""
+            for message in reversed(data.get("messages") or []):
+                if not isinstance(message, dict) or message.get("role") != "assistant":
+                    continue
+                text = message.get("content") or ""
+                if isinstance(text, list):
+                    text = " ".join(str(p.get("text", "")) for p in text if isinstance(p, dict))
+                text = re.sub(r"\s+", " ", str(text)).strip()
+                if text:
+                    summary = text[:220]
+                    break
+            out.append({
+                "id": data.get("id"),
+                "title": data.get("title") or "",
+                "type": info.get("type") or "general",
+                "description": info.get("description") or "",
+                "status": info.get("status") or "done",
+                "model": data.get("model") or "",
+                "created_at": data.get("created_at", 0),
+                "updated_at": data.get("updated_at", 0),
+                "message_count": len(data.get("messages") or []),
+                "totals": data.get("totals") or {},
+                "summary": summary,
+            })
+        out.sort(key=lambda item: item.get("created_at", 0))
+        return out
+
     # --------------------------------------------------------------- messages
     def append(self, session: Dict[str, Any], message: Dict[str, Any]) -> Dict[str, Any]:
         message.setdefault("ts", now())
